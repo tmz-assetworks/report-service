@@ -1,0 +1,86 @@
+stages:
+  - Tag_Release
+  - Sonarqube
+  - App_Publish
+  - Docker_Image_Build
+
+Tag_Release:
+  stage: Tag_Release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest 
+  rules:
+    - if: $CI_COMMIT_BRANCH == "m5_qa_release"
+      when: always    
+  script:
+    - tag_time=`date "+%d-%m-%Y-%H-%M-%S"`
+    - export COMMIT_TAG="m5_qa_release-$tag_time"
+    - release-cli create --name "Release $COMMIT_TAG" --tag-name $COMMIT_TAG
+
+
+Sonarqube:
+  stage: Sonarqube
+  image: mcr.microsoft.com/dotnet/sdk:7.0
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar/repository"  # Defines the location of the analysis task cache
+    GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
+  cache:
+    key: build-cache
+    paths:
+      - ./.sonar/repository
+    policy: pull-push 
+  script: 
+      - "apt-get update"
+      - "apt-get install --yes openjdk-11-jre"
+      - "dotnet tool install --global dotnet-sonarscanner"
+      - "export PATH=\"$PATH:$HOME/.dotnet/tools\""
+      - "dotnet sonarscanner begin /k:\"engineering_assetworks_report-service_AYMhlbr76CcW8Xgv0fL9\" /d:sonar.login=\"$SONAR_TOKEN\" /d:\"sonar.host.url=$SONAR_HOST_URL\" "
+      - "dotnet build"
+      - "dotnet sonarscanner end /d:sonar.login=\"$SONAR_TOKEN\""
+  allow_failure: true
+  tags:
+      - report-service
+  only:
+    - /^(m5_qa_release)+-?.*$/
+  except:
+    - branches
+
+Dotnet_App_Publish:
+
+  stage: App_Publish
+  image: mcr.microsoft.com/dotnet/sdk:6.0
+  tags: 
+   - report-service
+  only:
+    - /^(m5_qa_release)+-?.*$/
+  except:
+    - branches
+  script:
+   - mkdir publish 
+   - dotnet build
+   - dotnet publish ReportService.API/ReportService.API.csproj -c Release -o publish/
+   - ls -lrth publish/
+  artifacts:
+    paths:
+      - /builds/engineering/assetworks/report-service/ReportService.API/bin/Release/net6.0/ReportService.API.dll
+      - publish/
+
+Docker_Image_Build:
+  image: docker:latest
+  stage: Docker_Image_Build
+  services:
+      - docker:dind
+  tags: 
+      - report-service
+  dependencies:
+      - Dotnet_App_Publish 
+  script:
+      - cp -R publish/ ReportService.API/publish
+      - ls -lrth ReportService.API/publish
+      - docker build -t $QA_IMAGE_TAG -f ReportService.API/Dockerfile .
+      - docker login -u $AZ_TOKEN_NAME -p $AZ_LOGIN_TOKEN $AZ_ECR_REPO
+      - docker push $QA_IMAGE_TAG
+  only:
+    - /^(m5_qa_release)+-?.*$/
+  except:
+    - branches
+  when: manual
+  timeout: 5 minute 

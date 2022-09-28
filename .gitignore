@@ -1,0 +1,13 @@
+/.vs
+/packages
+/ReportService.API/obj
+/ReportService.API/bin
+/ReportService.API/*.user
+/ReportService.Application/bin
+/ReportService.Application/obj
+/ReportService.Core/bin
+/ReportService.Core/obj
+/ReportService.Infrastructure/bin
+/ReportService.Infrastructure/obj
+/ReportService.UnitTest/bin
+/ReportService.UnitTest/obj
