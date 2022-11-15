@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ReportService.Application.Queries;
+using ReportService.Core.ConstantResponse;
 using ReportService.Core.Entities.Charger;
 using ReportService.Core.Response;
 using ReportService.Infrastructure.Helper;
@@ -105,15 +106,15 @@ namespace ReportService.API.Controllers
                 var result = await _mediator.Send(new GetMTCoSavedEnergyQuery(mt_Co2SavedRequest.duration, mt_Co2SavedRequest.locationIds, mt_Co2SavedRequest.operatorId));
                 mT_CO2SavedResponse.StatusCode = (int)HttpStatusCode.OK;
                 mT_CO2SavedResponse.data = result;
-                if (result is not null && result.Count()> 0) mT_CO2SavedResponse.StatusMessage = "Record found.";
-                else mT_CO2SavedResponse.StatusMessage = "Record not found.";
+                if (result is not null && result.Count()> 0) mT_CO2SavedResponse.StatusMessage = RespnoseMessage.Record_found;
+                else mT_CO2SavedResponse.StatusMessage = RespnoseMessage.Record_not_found;
                 return mT_CO2SavedResponse;
             }
             catch (Exception ex)
             {
                 Log.Information("error occurred : " + ex.Message);
                 mT_CO2SavedResponse.StatusCode = (int)HttpStatusCode.BadRequest;
-                mT_CO2SavedResponse.StatusMessage = "Operation failed";
+                mT_CO2SavedResponse.StatusMessage = RespnoseMessage.Opeartion_Failed;
                 return mT_CO2SavedResponse;
             }
         }
@@ -178,12 +179,12 @@ namespace ReportService.API.Controllers
                 }
                 if (obj.data.Count > 0)
                 {
-                    obj.StatusMessage = "Record Found";
+                    obj.StatusMessage = RespnoseMessage.Record_found;
                     obj.StatusCode = 200;
                 }              
                 else
                 {
-                    obj.StatusMessage = "Record not Found";
+                    obj.StatusMessage = RespnoseMessage.Record_not_found;
                     obj.StatusCode = 200;
                 }
                 obj.data=obj.data.OrderBy(x => x.svalue).Where(e => Convert.ToDouble(e.Gasolinegallon) > 0).ToList();
@@ -191,7 +192,7 @@ namespace ReportService.API.Controllers
             }
             catch (Exception ex)
             {
-                obj.StatusMessage = "Operation failed!";
+                obj.StatusMessage = RespnoseMessage.Opeartion_Failed;
                 obj.StatusCode = 404;
                 obj.data = null;
 

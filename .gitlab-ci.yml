@@ -8,11 +8,11 @@ Tag_Release:
   stage: Tag_Release
   image: registry.gitlab.com/gitlab-org/release-cli:latest 
   rules:
-    - if: $CI_COMMIT_BRANCH == "m5_qa_release"
+    - if: $CI_COMMIT_BRANCH == "m7_qa_release"
       when: always    
   script:
     - tag_time=`date "+%d-%m-%Y-%H-%M-%S"`
-    - export COMMIT_TAG="m5_qa_release-$tag_time"
+    - export COMMIT_TAG="m7_qa_release-$tag_time"
     - release-cli create --name "Release $COMMIT_TAG" --tag-name $COMMIT_TAG
 
 
@@ -39,7 +39,7 @@ Sonarqube:
   tags:
       - report-service
   only:
-    - /^(m5_qa_release)+-?.*$/
+    - /^(m7_qa_release)+-?.*$/
   except:
     - branches
 
@@ -50,7 +50,7 @@ Dotnet_App_Publish:
   tags: 
    - report-service
   only:
-    - /^(m5_qa_release)+-?.*$/
+    - /^(m7_qa_release)+-?.*$/
   except:
     - branches
   script:
@@ -75,11 +75,11 @@ Docker_Image_Build:
   script:
       - cp -R publish/ ReportService.API/publish
       - ls -lrth ReportService.API/publish
-      - docker build -t $QA_IMAGE_TAG -f ReportService.API/Dockerfile .
+      - docker build -t $IMAGE_TAG -f ReportService.API/Dockerfile .
       - docker login -u $AZ_TOKEN_NAME -p $AZ_LOGIN_TOKEN $AZ_ECR_REPO
-      - docker push $QA_IMAGE_TAG
+      - docker push $IMAGE_TAG
   only:
-    - /^(m5_qa_release)+-?.*$/
+    - /^(m7_qa_release)+-?.*$/
   except:
     - branches
   when: manual

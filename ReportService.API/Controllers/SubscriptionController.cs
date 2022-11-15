@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Nest;
 using ReportService.Application.Queries;
+using ReportService.Core.ConstantResponse;
 using ReportService.Core.Entities;
 using ReportService.Core.Response;
 using ReportService.Infrastructure.Helper;
@@ -43,7 +44,7 @@ namespace ReportService.API.Controllers
             catch (Exception ex)
             {
                 subsciptionReponse.StatusCode = (int)HttpStatusCode.BadRequest;
-                subsciptionReponse.StatusMessage = "Record not found";
+                subsciptionReponse.StatusMessage = RespnoseMessage.Record_not_found;
                 subsciptionReponse.data = null;
             }
             return subsciptionReponse;
