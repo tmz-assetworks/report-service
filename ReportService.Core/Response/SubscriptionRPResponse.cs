@@ -6,6 +6,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using ReportService.Core.Entities;
+using ReportService.Core.PagingHelper;
+using Nest;
 
 namespace ReportService.Core.Response
 {
@@ -66,5 +68,29 @@ namespace ReportService.Core.Response
         public List<YearlySubscription> yearlydata { get; set; }
         public List<SubscriptionType> datatype { get; set; }
 
+    }
+    public class AllSubscriptionRequest: QueryStringParameters
+    {
+        public string? OperatorId { get; set; }
+        public bool? IsExport { get; set; }
+        public List<int> locationId { get; set; }
+        public string? Duration { get; set; }
+
+    }
+
+    public class AllSubscriptionResponse
+    {
+        public int? StatusCode { get; set; }
+        public string? StatusMessage { get; set; }
+        public List<GetSubscription> data { get; set; }
+        public PaginationResponse paginationResponse { get; set; }
+    }
+    public partial class GetSubscription
+    {
+        public long Id { get; set; }
+        public string CustomerName { get; set; }
+        public string PricingPlanName { get; set; }
+        public float Price { get; set; }
+        public DateTime CreatedOn { get; set; }
     }
 }

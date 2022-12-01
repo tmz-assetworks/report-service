@@ -1,10 +1,12 @@
 ﻿using Nest;
 using ReportService.Core.Entities;
+using ReportService.Core.PagingHelper;
 using ReportService.Core.Repository;
 using ReportService.Core.Response;
 using ReportService.Infrastructure.DBContext;
 using ReportService.Infrastructure.Helper;
 using ReportService.Infrastructure.Repositories.Repository;
+using System.Linq;
 using System.Net;
 
 namespace ReportService.Infrastructure.Repositories
@@ -15,7 +17,6 @@ namespace ReportService.Infrastructure.Repositories
         {
 
         }
-
 
         async Task<SubscriptionRPResponse> ISubscriptionRepository.GetMonthSubscription(SubscriptionRequest subscriptionRequest)
         {
@@ -93,6 +94,31 @@ namespace ReportService.Infrastructure.Repositories
 
             }
             return subscriptionRPResponse;
+        }
+        async Task<List<GetSubscription>> ISubscriptionRepository.GetAllSubscription(AllSubscriptionRequest subscriptionRequest)
+        {
+            List<GetSubscription> result = new List<GetSubscription>();
+            try
+            {
+                    {
+                        result = (from m in _dbContext.SubscriptionTransationReport
+                                  where (m.CustomerId == subscriptionRequest.OperatorId)
+                                  select new GetSubscription
+                                  {
+                                      Id = m.Id,
+                                      CustomerName = m.CustomerName,
+                                      PricingPlanName = m.PricingPlanName,
+                                      Price = m.Price,
+                                      CreatedOn = m.CreatedOn,
+                                  })
+                            .ToList();
+                    }
+                    
+            }
+            catch(Exception ex)
+            {
+            }
+            return result;
         }
     }
 }
