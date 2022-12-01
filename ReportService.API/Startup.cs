@@ -65,7 +65,7 @@ namespace ReportService.API
             var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
             var dbUserName = Environment.GetEnvironmentVariable("DB_LOGIN_USERNAME");
             var connectionString = $"Data Source={dbHost};Initial Catalog={dbName};User ID={dbUserName};Password={dbPassword}";
-           // var connectionString = Configuration.GetConnectionString("AssetDB");
+            //var connectionString = Configuration.GetConnectionString("AssetDB");
             services.AddDbContext<dbContext>(
               o => o.UseSqlServer(connectionString), ServiceLifetime.Transient);
             
@@ -103,6 +103,10 @@ namespace ReportService.API
             services.AddMediatR(typeof(SubscriptionRepo).GetTypeInfo().Assembly);
 
             services.AddTransient<ISubscriptionRepository,SubscriptionRepo>();
+
+            services.AddMediatR(typeof(TransationRpository).GetTypeInfo().Assembly);
+
+            services.AddTransient<ITransationRepository, TransationRpository>();
             services.AddMediatR(typeof(SubscriptionHandler).GetTypeInfo().Assembly);
             services.AddMediatR(typeof(GetChargingSessionHandler).GetTypeInfo().Assembly);
             services.AddTransient<IChargerSessionRepository, ChargingSessionRepository>();

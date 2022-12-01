@@ -29,6 +29,7 @@ namespace ReportService.Infrastructure.DBContext
         public virtual DbSet<ReserveNowHistory> ReserveNowHistory { get; set; } = null!;
 
         public DbSet<SubscriptionTransationReport> SubscriptionTransationReport { get; set; }
+        public DbSet<TransationReport> TransationReport { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

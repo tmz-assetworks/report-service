@@ -14,7 +14,7 @@ namespace ReportService.Core.Entities
         public int Id { get; set; }
 
         [DataMember(Name = "CustomerId", EmitDefaultValue = false)]
-        public int CustomerId { get; set; }
+        public string CustomerId { get; set; }
 
         [DataMember(Name = "CustomerName", EmitDefaultValue = false)]
         [Column(TypeName = "nvarchar(50)")]
