@@ -42,35 +42,26 @@ namespace ReportService.API
                     {"AzureAd:audience",Environment.GetEnvironmentVariable("AZUREAD_AUD")},
                 };
             IConfiguration configurationENV = new ConfigurationBuilder().AddInMemoryCollection(myConfiguration).Build();
-            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-             .AddMicrosoftIdentityWebApi(configurationENV.GetSection("AzureAd"));
-            //.AddMicrosoftIdentityWebApi(Configuration.GetSection("AzureAd"));
-            // services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            //.AddJwtBearer(options =>
-            //{
-            //    options.TokenValidationParameters = new TokenValidationParameters
-            //    {
-            //        ValidateIssuer = true,
-            //        ValidateAudience = true,
-            //        ValidateLifetime = true,
-            //        ValidateIssuerSigningKey = true,
-            //        ValidIssuer = Configuration["Jwt:Issuer"],
-            //        ValidAudience = Configuration["Jwt:Audience"],
-            //        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Configuration["Jwt:Key"]))
-            //    };
-            //});
-            services.AddControllers();
-            var dbName = Environment.GetEnvironmentVariable("Asset_DB_NAME");
-            var dbPassword = Environment.GetEnvironmentVariable("DB_SA_PASSWORD");
             var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
+            var dbName = Environment.GetEnvironmentVariable("DB_NAME");
+            var dbPassword = Environment.GetEnvironmentVariable("DB_USER_PASSWORD");
             var dbUserName = Environment.GetEnvironmentVariable("DB_LOGIN_USERNAME");
             var connectionString = $"Data Source={dbHost};Initial Catalog={dbName};User ID={dbUserName};Password={dbPassword}";
-            //var connectionString = Configuration.GetConnectionString("AssetDB");
-            services.AddDbContext<dbContext>(
-              o => o.UseSqlServer(connectionString), ServiceLifetime.Transient);
-            
+            if (dbHost == null)
+            {
+                connectionString = Configuration.GetConnectionString("AssetsDB");
+                configurationENV = new ConfigurationBuilder().AddInMemoryCollection(myConfiguration).Build();
+                services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddMicrosoftIdentityWebApi(Configuration.GetSection("AzureAd"));
+                Environment.SetEnvironmentVariable("ASSETAPI", Configuration["ApplicationUrl:AssetBaseUrl"].ToString());
+            }
+            else
+            {
+                services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddMicrosoftIdentityWebApi(configurationENV.GetSection("AzureAd"));
+            }
+            services.AddDbContext<dbContext>( o => o.UseSqlServer(connectionString), ServiceLifetime.Transient);
             services.AddControllers();
-
             services.AddCors();
             services.AddSwaggerGen(c =>
             {

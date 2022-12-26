@@ -1,4 +1,5 @@
-﻿using ReportService.Core.Entities;
+using ReportService.Core.Entities;
+using ReportService.Core.PagingHelper;
 using ReportService.Core.Repository;
 using ReportService.Core.Response;
 using ReportService.Infrastructure.DBContext;
@@ -8,14 +9,14 @@ using System.Net;
 
 namespace ReportService.Infrastructure.Repositories
 {
-    public class TransationRpository : OcppRepository<TransationReport>, ITransationRepository
+    public class TransationRpository : OcppRepository<PaymentTransaction>, ITransationRepository
     {
         public TransationRpository(dbContext dbContext, TokenBase token) : base(dbContext, token)
         {
 
         }
 
-        async Task<TransationResponse> ITransationRepository.GetTransation(TransationRequest transationRequest)
+         Task<TransationResponse> ITransationRepository.GetTransation(TransationRequest transationRequest)
         {
             List<TransationReport> SubscriptionReport = new List<TransationReport>();
             TransationResponse transationReponse = new TransationResponse();
@@ -23,26 +24,26 @@ namespace ReportService.Infrastructure.Repositories
             {
                 if (!string.IsNullOrEmpty(transationRequest.OperatorId))
                 {
-                    var monthlies = _dbContext.TransationReport.ToList().Where(x => x.ObjectId.ToString() == transationRequest.OperatorId).GroupBy(y =>
+                    var monthlies = _dbContext.Users.ToList().Where(x => x.ObjectId == transationRequest.OperatorId).Join(_dbContext.OperatorUserMapper, u => u.Id, op => op.UserId, (u, op) => new { u, op }).Join(_dbContext.PaymentTransaction, opp => opp.op.LocationId, py => py.LocationId, (opp, py) => new { opp, py }).GroupBy(y =>
                                                new
                                                {
-                                                   y.CreatedOn.Month,
-                                                   y.CreatedOn.Year
+                                                   y.py.CreatedOn.Month,
+                                                   y.py.CreatedOn.Year
                                                }).Select(n => new MonthlyTransation()
                                                {
-                                                   MontlyPrice = n.Sum(x => x.Price),
-                                                   MonthYear = n.Min(r => r.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
-                                                   svalue = n.Min(r => r.CreatedOn.ToString("yyyyMM"))
+                                                   MontlyPrice = (float)n.Sum(x => x.py.TotalAmount),
+                                                   MonthYear = n.Min(r => r.py.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
+                                                   svalue = n.Min(r => r.py.CreatedOn.ToString("yyyyMM"))
                                                }).OrderBy(t => t.svalue).ToList();
 
 
-                    var Yearlyes = _dbContext.TransationReport.ToList().Where(x => x.ObjectId.ToString() == transationRequest.OperatorId).GroupBy(y =>
+                    var Yearlyes = _dbContext.Users.ToList().Where(x => x.ObjectId == transationRequest.OperatorId).Join(_dbContext.OperatorUserMapper, u => u.Id, op => op.UserId, (u, op) => new { u, op }).Join(_dbContext.PaymentTransaction, opp => opp.op.LocationId, py => py.LocationId, (opp, py) => new { opp, py }).GroupBy(y =>
                                                new
                                                {
-                                                   y.CreatedOn.Year
+                                                   y.py.CreatedOn.Year
                                                }).Select(n => new YearlyTransation()
                                                {
-                                                   YearlyPrice = n.Sum(x => x.Price),
+                                                   YearlyPrice = (float)n.Sum(x => x.py.TotalAmount),
                                                    Year = n.Key.Year.ToString()
                                                }).OrderBy(t => t.Year).ToList();
 
@@ -79,26 +80,81 @@ namespace ReportService.Infrastructure.Repositories
                 transationReponse.data = null;
 
             }
-            return transationReponse;
+             return Task.FromResult(transationReponse);
         }
 
         async Task<List<GetTransaction>> ITransationRepository.GetAllTransaction(AllTransactionRequest transactionRequest)
         {
-            List<GetTransaction> result = new List<GetTransaction>();
+            List<GetTransaction> result= new List<GetTransaction>();
+            AllTransactionResponse transactionrepo = new AllTransactionResponse();
             try
             {
+                if (!string.IsNullOrEmpty(transactionRequest.fromdate) || !string.IsNullOrEmpty(transactionRequest.todate))
                 {
-                    result = (from m in _dbContext.TransationReport
-                              where (m.ObjectId == transactionRequest.OperatorId)
+                    if (!string.IsNullOrEmpty(transactionRequest.fromdate) && !string.IsNullOrEmpty(transactionRequest.todate))
+                    {
+                        transactionRequest.fromdate = Convert.ToDateTime(transactionRequest.fromdate).ToString("yyyy-MM-dd");
+                        transactionRequest.todate = Convert.ToDateTime(transactionRequest.todate).ToString("yyyy-MM-dd");
+                        result = (from u in _dbContext.Users.Where(u => u.ObjectId == transactionRequest.OperatorId)
+                                  join o in _dbContext.OperatorUserMapper on u.Id equals o.UserId
+                                  join p in _dbContext.PaymentTransaction on o.LocationId equals p.LocationId
+                                  join l in _dbContext.Locations on p.LocationId equals l.Id
+                                  select new GetTransaction
+                                  {
+                                      Id = p.Id,
+                                      TotalAmount = p.TotalAmount,
+                                      Remark = p.Remark,
+                                      CreatedOn = p.CreatedOn,
+                                      LocationName = l.LocationName,
+                                      VIN = p.VIN,
+                                      RFID = p.RFID,
+                                      SalesTax = p.SalesTax,
+                                      TransactionFee = p.TransactionFee,
+                                      Tax = p.Tax,
+                                      GracePeriod = p.GracePeriod,
+                                      ConsumedEnergy = p.ConsumedEnergy,
+                                      ConsumedTime = p.ConsumedTime,
+                                      PaymentStatus = p.PaymentStatus,
+                                      ModifiedOn = p.ModifiedOn,
+                                  }).ToList<GetTransaction>();
+                        result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
+                        if (result != null)
+                        {
+                            if (!string.IsNullOrEmpty(transactionRequest.fromdate))
+                            {
+                                result = result.Where(o => Convert.ToDateTime(o.CreatedOn) >= Convert.ToDateTime(transactionRequest.fromdate) && Convert.ToDateTime(o.CreatedOn) <= Convert.ToDateTime(transactionRequest.todate)).ToList();
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    result = (from u in _dbContext.Users.Where(u => u.ObjectId == transactionRequest.OperatorId)
+                              join o in _dbContext.OperatorUserMapper on u.Id equals o.UserId
+                              join p in _dbContext.PaymentTransaction on o.LocationId equals p.LocationId
+                              join l in _dbContext.Locations on p.LocationId equals l.Id
                               select new GetTransaction
                               {
-                                  Id = m.Id,
-                                  CustomerName = m.CustomerName,
-                                  Price = m.Price,
-                                  CreatedOn = m.CreatedOn,
-                              })
-                        .ToList();
+                                  Id = p.Id,
+                                  TotalAmount = p.TotalAmount,
+                                  Remark = p.Remark,
+                                  CreatedOn = p.CreatedOn,
+                                  LocationName = l.LocationName,
+                                  VIN = p.VIN,
+                                  RFID = p.RFID,
+                                  SalesTax = p.SalesTax,
+                                  TransactionFee = p.TransactionFee,
+                                  Tax = p.Tax,
+                                  GracePeriod = p.GracePeriod,
+                                  ConsumedEnergy = p.ConsumedEnergy,
+                                  ConsumedTime = p.ConsumedTime,
+                                  PaymentStatus = p.PaymentStatus,
+                                  ModifiedOn = p.ModifiedOn,
+                              }).ToList<GetTransaction>();
+                    result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
+
                 }
+
 
             }
             catch (Exception ex)

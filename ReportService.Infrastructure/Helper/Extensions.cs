@@ -92,9 +92,9 @@ namespace ReportService.Helper
             {
                 return ColorsEnum.ChargerStatus.Active.GetEnumDisplayName();
             }
-            if (Status_Indication.ChargerStatus.Abort.GetEnumDisplayName().ToLower() == value.ToLower())
+            if (Status_Indication.ChargerStatus.Aborted.GetEnumDisplayName().ToLower() == value.ToLower())
             {
-                return ColorsEnum.ChargerStatus.Abort.GetEnumDisplayName();
+                return ColorsEnum.ChargerStatus.Aborted.GetEnumDisplayName();
             }
             if (Status_Indication.ChargerStatus.Faulted.GetEnumDisplayName().ToLower() == value.ToLower())
             {

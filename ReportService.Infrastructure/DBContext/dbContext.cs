@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using ReportService.Core.Entities;
 using ReportService.Core.Models;
 using ReportService.Infrastructure.Models;
@@ -30,7 +30,24 @@ namespace ReportService.Infrastructure.DBContext
 
         public DbSet<SubscriptionTransationReport> SubscriptionTransationReport { get; set; }
         public DbSet<TransationReport> TransationReport { get; set; }
+        public DbSet<Core.Entities.OperatorUserMapper> OperatorUserMapper { get; set; }
+        
+        public DbSet<PaymentTransaction> PaymentTransaction { get; set; }
+        public DbSet<PriceType> PriceType { get; set; }
+        public DbSet<SubscriptionPlan> SubscriptionPlan { get; set; }
+        
+        public DbSet<Core.Entities.Users> Users { get; set; }
+        public DbSet<SubscriptionPlanType> SubscriptionPlanType { get; set; }
+        public DbSet<Locations> Locations { get; set; }
+        public virtual DbSet<Charger> Charger { get; set; }
+        public virtual DbSet<LocationAddress> LocationAddress { get; set; }
 
+       // public virtual DbSet<OperatorUserMapper> OperatorUserMapper { get; set; }
+   
+        public virtual DbSet<LocationStatus> LocationStatus { get; set; }
+     
+       // public virtual DbSet<Users> Users { get; set; }
+        public virtual DbSet<Port> Port { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<ChargingSession>(entity =>

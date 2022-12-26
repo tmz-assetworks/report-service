@@ -11,3 +11,4 @@
 /ReportService.Infrastructure/obj
 /ReportService.UnitTest/bin
 /ReportService.UnitTest/obj
+/ReportService.API/logs

@@ -91,9 +91,6 @@ namespace ReportService.API.Controllers
                     {
                         if (result != null)
                         {
-                            if (!string.IsNullOrEmpty(subscriptionRequest.SearchParam))
-                                result = result.Where(d => d.CustomerName.ToLower().Contains(subscriptionRequest.SearchParam.ToLower())
-                             ).ToList();
                             allSubscriptionResponse.data = result;
                             allSubscriptionResponse.StatusCode = 200;
                             allSubscriptionResponse.StatusMessage = RespnoseMessage.Record_found;
@@ -110,13 +107,11 @@ namespace ReportService.API.Controllers
                     else
                     {
                         if (!string.IsNullOrEmpty(subscriptionRequest.SearchParam))
-                            result = result.Where(d => d.CustomerName.ToLower().Contains(subscriptionRequest.SearchParam.ToLower())
-                         ).ToList();
-
+                            result = result.Where(d => d.SubscriptionPlan.ToLower().Contains(subscriptionRequest.SearchParam.ToLower())
+                         ).ToList<GetSubscription>();
                         var dataResult = PagedList<GetSubscription>.ToPagedList(result,
                          subscriptionRequest.PageNumber,
                          subscriptionRequest.PageSize);
-
 
                         if (dataResult != null)
                         {
@@ -139,7 +134,7 @@ namespace ReportService.API.Controllers
 
                             allSubscriptionResponse.StatusCode = 200;
                             allSubscriptionResponse.StatusMessage = RespnoseMessage.Record_not_found;
-                            allSubscriptionResponse.data = new List<GetSubscription>();
+                            allSubscriptionResponse.data = null;
                             allSubscriptionResponse.paginationResponse = new PaginationResponse();
                         }
                         return allSubscriptionResponse;
@@ -149,7 +144,7 @@ namespace ReportService.API.Controllers
                 {
                     allSubscriptionResponse.StatusCode = 200;
                     allSubscriptionResponse.StatusMessage = RespnoseMessage.Record_not_found;
-                    allSubscriptionResponse.data = new List<GetSubscription>();
+                    allSubscriptionResponse.data = null;
                     allSubscriptionResponse.paginationResponse = new PaginationResponse();
                 }
                 
@@ -184,9 +179,6 @@ namespace ReportService.API.Controllers
                     {
                         if (result != null)
                         {
-                            if (!string.IsNullOrEmpty(transactionRequest.SearchParam))
-                                result = result.Where(d => d.CustomerName.ToLower().Contains(transactionRequest.SearchParam.ToLower())
-                             ).ToList();
                             allTransactionResponse.data = result;
                             allTransactionResponse.StatusCode = 200;
                             allTransactionResponse.StatusMessage = RespnoseMessage.Record_found;
@@ -194,7 +186,7 @@ namespace ReportService.API.Controllers
                         }
                         else
                         {
-                            allTransactionResponse.data = new List<GetTransaction>();
+                            allTransactionResponse.data = null;
                             allTransactionResponse.StatusCode = 200;
                             allTransactionResponse.StatusMessage = RespnoseMessage.Record_not_found;
                             allTransactionResponse.paginationResponse = new PaginationResponse();
@@ -203,13 +195,11 @@ namespace ReportService.API.Controllers
                     else
                     {
                         if (!string.IsNullOrEmpty(transactionRequest.SearchParam))
-                            result = result.Where(d => d.CustomerName.ToLower().Contains(transactionRequest.SearchParam.ToLower())
-                         ).ToList();
-
+                            result = result.Where(d => d.LocationName.ToLower().Contains(transactionRequest.SearchParam.ToLower())
+                         ).ToList<GetTransaction>();
                         var dataResult = PagedList<GetTransaction>.ToPagedList(result,
                          transactionRequest.PageNumber,
                          transactionRequest.PageSize);
-
 
                         if (dataResult != null)
                         {
@@ -232,7 +222,7 @@ namespace ReportService.API.Controllers
 
                             allTransactionResponse.StatusCode = 200;
                             allTransactionResponse.StatusMessage = RespnoseMessage.Record_not_found;
-                            allTransactionResponse.data = new List<GetTransaction>();
+                            allTransactionResponse.data = null;
                             allTransactionResponse.paginationResponse = new PaginationResponse();
                         }
                         return allTransactionResponse;
@@ -242,7 +232,7 @@ namespace ReportService.API.Controllers
                 {
                     allTransactionResponse.StatusCode = 200;
                     allTransactionResponse.StatusMessage = RespnoseMessage.Record_not_found;
-                    allTransactionResponse.data = new List<GetTransaction>();
+                    allTransactionResponse.data = null;
                     allTransactionResponse.paginationResponse = new PaginationResponse();
                 }
             }

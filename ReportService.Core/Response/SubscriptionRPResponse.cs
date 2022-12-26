@@ -73,6 +73,8 @@ namespace ReportService.Core.Response
     {
         public string? OperatorId { get; set; }
         public bool? IsExport { get; set; }
+        public string? fromdate { get; set; }
+        public string? todate { get; set; }
         public List<int> locationId { get; set; }
         public string? Duration { get; set; }
 
@@ -88,9 +90,22 @@ namespace ReportService.Core.Response
     public partial class GetSubscription
     {
         public long Id { get; set; }
-        public string CustomerName { get; set; }
-        public string PricingPlanName { get; set; }
-        public float Price { get; set; }
+        public string SubscriptionPlan { get; set; }
+        public decimal TotalAmount { get; set; }
+        public string? Remark { get; set; }
         public DateTime CreatedOn { get; set; }
+        public string LocationName { get; set; }
+        public string? VIN { get; set; }
+        public string? RFID { get; set; }
+        public decimal SalesTax { get; set; }
+        public decimal TransactionFee { get; set; }
+        public decimal ParkingFee { get; set; }
+        public decimal Tax { get; set; }
+        public decimal GracePeriod { get; set; }
+        public string ConsumedEnergy { get; set; }
+        public long ConsumedTime { get; set; }
+        public int PaymentStatus { get; set; }
+        public DateTime ModifiedOn { get; set; }
+ 
     }
 }

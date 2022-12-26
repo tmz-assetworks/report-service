@@ -13,8 +13,10 @@ namespace ReportService.Infrastructure.Repositories
 #pragma warning disable
     public class UpcomingSessionByLocationIDRepository : OcppRepository<UpcomingSessionBOForChartResponse>, IUpcomingSessionByLocationIDRepository
     {
+        TokenBase _tokenBase;
         public UpcomingSessionByLocationIDRepository(Infrastructure.DBContext.dbContext dbContext, TokenBase token) : base(dbContext,token)
         {
+            _tokenBase = token;
         }
 
 
@@ -24,27 +26,17 @@ namespace ReportService.Infrastructure.Repositories
             DispenserByLocationIdResponse dispenserByLocationIdResponse = new DispenserByLocationIdResponse();
             try
             {
-                string callingMethoddispenser = APIConstant.GetDispenserByLocations;
-                string dd = JsonConvert.SerializeObject(new LocationOpratorRequest()
-                {
-                    OperatorId = "",
-                    LocationIds = location
-                });
-                StringContent httpContent = new StringContent(dd, Encoding.UTF8, "application/json");
-                HttpResponseMessage responsedispenser = await Helpers.Helper.GetCallAssetWithBodyAuthAPIAsync(callingMethoddispenser, httpContent,_token.acces_token);
-                var DispenserByLocation = await responsedispenser.Content.ReadAsStringAsync();
-                dispenserByLocationIdResponse = JsonConvert.DeserializeObject<DispenserByLocationIdResponse>(DispenserByLocation);
+                
 
+               List<UpcomingSessionsResponse> res = (from s in _dbContext.ChargerStatuses.ToList() where  s.ReservationExpiryDate is not null
+                                                     join charger in _dbContext.Charger on s.ChargerId equals charger.Id
+                                                     join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)x.Id)) : _dbContext.Locations on charger.LocationId equals locations.Id
+                                                     join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
+                                                     on locations.Id equals userMap.LocationId
 
-
-               List<UpcomingSessionsResponse> res = (from s in _dbContext.ChargerStatuses.ToList()
-                                               where  s.ReservationExpiryDate is not null
-                                               join c in dispenserByLocationIdResponse.data.ToList<DispenserByLocation>()
-                                               on (long)s.ChargerId equals c.DispenserId
-                                                      
-                                                      select new UpcomingSessionChartBO
+                                                     select new UpcomingSessionChartBO
                                                { 
-                                                   value=c.LocationName,
+                                                   value= locations.LocationName,
            
                                                }).ToList<UpcomingSessionChartBO>().GroupBy(x => new { x.value })
                 .Select(y => new UpcomingSessionsResponse()
@@ -55,10 +47,14 @@ namespace ReportService.Infrastructure.Repositories
                 ).OrderBy(t => t.value).ToList<UpcomingSessionsResponse>();
 
 
-                if (res.Count > 0)
+                if (res.Count <= 0)
+                {
+                    res = getstatus();
                     obj.StatusMessage = "Record Found";
+                }
                 else
-                    obj.StatusMessage = "Record not Found";
+                { obj.StatusMessage = "Record not Found"; }
+                    
                 obj.StatusCode = 200;
                 obj.data = res;
             }
@@ -71,5 +67,20 @@ namespace ReportService.Infrastructure.Repositories
 
             return obj;
         }
+        public List<UpcomingSessionsResponse> getstatus()
+        {
+            List<UpcomingSessionsResponse> chargingSessionByLocationBOs = new List<UpcomingSessionsResponse>();
+
+
+            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Philadelphia", Counts = 0 });
+            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Austin Public Works", Counts = 0 });
+            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Alaska", Counts = 0 });
+            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Fleet Services", Counts = 0 });
+            return chargingSessionByLocationBOs;
+        }
+           
+           
+
+        
     }
 }
