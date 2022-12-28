@@ -19,8 +19,8 @@ namespace ReportService.Application
             Offline = 3,
             [Display(Name = "Active")]
             Active = 4,
-            [Display(Name = "Abort")]
-            Abort = 5,
+            [Display(Name = "Aborted")]
+            Aborted = 5,
             [Display(Name = "Faulted")]
             Faulted = 6,
             [Display(Name = "Busy")]

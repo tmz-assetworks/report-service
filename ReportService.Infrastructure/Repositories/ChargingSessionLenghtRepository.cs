@@ -10,16 +10,19 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using ReportService.Infrastructure.Helper;
 
 namespace ReportService.Infrastructure.Repositories
 {
     public class ChargingSessionLenghtRepository : OcppRepository<ChargerSessionByLocationResponse>, IChargerSessionLenghtRepository
     {
+        TokenBase _tokenBase;
         public ChargingSessionLenghtRepository(Infrastructure.DBContext.dbContext dbContext, Helper.TokenBase token) : base(dbContext,token)
         {
+            _tokenBase = token;
 
         }
-        async Task<ChargingSessionLenghtByLocationForChartResponse> IChargerSessionLenghtRepository.GetChargerSessionLenght(List<int> location, string duration, string ChargeBoxId)
+        async Task<ChargingSessionLenghtByLocationForChartResponse> IChargerSessionLenghtRepository.GetChargerSessionLenght(List<int> locations, string duration, string ChargeBoxId)
         {
             ChargingSessionLenghtByLocationForChartResponse obj = new ChargingSessionLenghtByLocationForChartResponse();
 
@@ -29,19 +32,7 @@ namespace ReportService.Infrastructure.Repositories
                 if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
                     duration = "1";
 
-
-                string callingMethoddispenser = APIConstant.GetDispenserByLocations;
-                string dd = JsonConvert.SerializeObject(new LocationOpratorRequest()
-                {
-                    OperatorId = "",
-                    LocationIds = location
-                });
-                StringContent httpContent = new StringContent(dd, Encoding.UTF8, "application/json");
-                HttpResponseMessage responsedispenser = await Helpers.Helper.GetCallAssetWithBodyAuthAPIAsync(callingMethoddispenser, httpContent,_token.acces_token);
-
-                var DispenserByLocation = await responsedispenser.Content.ReadAsStringAsync();
-
-                dispenserByLocationIdResponse = JsonConvert.DeserializeObject<DispenserByLocationIdResponse>(DispenserByLocation);
+               
                 string laveltype = "time";
                 TimeSpan interval = new TimeSpan(4, 0, 0);
                 if (duration == "7")
@@ -65,8 +56,10 @@ namespace ReportService.Infrastructure.Repositories
                 }
                 List<ChargingSessionByLocationBO> res = (from s in _dbContext.ChargingSessions.ToList()
                                                          where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now
-                                                         join c in dispenserByLocationIdResponse.data.ToList<DispenserByLocation>()
-                                                         on s.ChargerId equals c.DispenserId
+                                                         join charger in _dbContext.Charger on s.ChargerId equals charger.Id
+                                                         join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)(x.Id))) : _dbContext.Locations on charger.LocationId equals location.Id
+                                                         join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
+                                                         on location.Id equals userMap.LocationId
                                                          select new ChargingSessionByLocationBO
                                                          {
                                                              Id = s.Id,
@@ -83,7 +76,7 @@ namespace ReportService.Infrastructure.Repositories
                                                      laveltype == "date" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dd-MM-yyyy") :
                                                      (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMMM") : ""),
 
-                                                             SerialNumber = c.SerialNumber,
+                                                             SerialNumber = "",
                                                          }).ToList<ChargingSessionByLocationBO>();
 
                 List<ChargingSessionLenghtByLocationChartBO> finalon = null;
@@ -94,18 +87,23 @@ namespace ReportService.Infrastructure.Repositories
                         res = res.Where(f => f.ChargeBoxId == ChargeBoxId).ToList();
                     }
                 }
-                finalon = res
-                .GroupBy(x => new { x.times })
-                .Select(y => new ChargingSessionLenghtByLocationChartBO()
+                if (res.Count <= 0)
                 {
-                    svalue = y.Max(f => f.svalue),
-                    times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
-                    SessionLenght = y.Sum(t => t.SessionLenght),
-
+                    finalon = getstatus(duration);
                 }
-                ).OrderBy(t => (t.svalue)).Where(e=>e.SessionLenght>0).ToList<ChargingSessionLenghtByLocationChartBO>();
+                else
+                {
+                    finalon = res
+                    .GroupBy(x => new { x.times })
+                    .Select(y => new ChargingSessionLenghtByLocationChartBO()
+                    {
+                        svalue = y.Max(f => f.svalue),
+                        times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
+                        SessionLenght = Convert.ToInt32(y.Sum(t => t.SessionLenght)/1000),
 
-
+                    }
+                    ).OrderBy(t => (t.svalue)).Where(e => e.SessionLenght > 0).ToList<ChargingSessionLenghtByLocationChartBO>();
+                }
 
                 if (finalon.Count > 0)
                     obj.StatusMessage = "Record Found";
@@ -121,6 +119,59 @@ namespace ReportService.Infrastructure.Repositories
                 obj.data = null;
             }
             return obj;
+        }
+        public List<ChargingSessionLenghtByLocationChartBO> getstatus(string duration)
+        {
+            List<ChargingSessionLenghtByLocationChartBO> chargingSessionByLocationBOs = new List<ChargingSessionLenghtByLocationChartBO>();
+
+            string laveltype = "time";
+            TimeSpan interval = new TimeSpan(4, 0, 0);
+            if (duration == "1")
+            {
+                duration = "1";
+                interval = new TimeSpan(4, 0, 0);
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = "04", SessionLenght = 0, svalue = "04" });
+               
+
+            }
+            if (duration == "6")
+            {
+                duration = "6";
+                interval = new TimeSpan(24, 0, 0);
+                laveltype = "day";
+
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-1).ToString("dddd"), SessionLenght=0,  svalue = (new DateTime((DateTime.Now.AddDays(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-2).ToString("dddd"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-3).ToString("dddd"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-4).ToString("dddd"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+
+            }
+            else
+            if (duration == "28")
+            {
+
+                interval = new TimeSpan(24 * 7, 0, 0);
+                laveltype = "date";
+
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-6).ToString("dd-MM-yyyy"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-6).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-12).ToString("dd-MM-yyyy"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-12).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-18).ToString("dd-MM-yyyy"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-18).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-24).ToString("dd-MM-yyyy"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddDays(-24).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+            }
+            else
+            if (duration == "90")
+            {
+                interval = new TimeSpan(24, 0, 0);
+                laveltype = "month";
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddMonths(-1).ToString("MMMM"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddMonths(-2).ToString("MMMM"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddMonths(-3).ToString("MMMM"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddMonths(-4).ToString("MMMM"), SessionLenght = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
+
+
+            }
+            return chargingSessionByLocationBOs;
+
         }
     }
 }

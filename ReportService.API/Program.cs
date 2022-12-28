@@ -9,12 +9,14 @@ namespace RestService.Assets
         
         public static void Main(string[] args)
         {
-            CreateHostBuilder(args).Build().Run();
-           
-            string connectionString = Environment.GetEnvironmentVariable("ConnectionStringLogs");
-            //string connectionString = "DefaultEndpointsProtocol=https;AccountName=assetswork;AccountKey=Rk7iyAEtGHdMWfojFlyE23dXYsMDUkH1zvLghSjWW9kZX7Ecv6wuJuvRifNQfOChKmY5d1Hvx7mE+AStxFztQw==;EndpointSuffix=core.windows.net";
-            var containerName = Environment.GetEnvironmentVariable("ContainerName");
-            //var containerName = "report-service-logs";
+            var MyConfig = new ConfigurationBuilder().AddJsonFile("appsettings.json").Build();
+            string containerName = Environment.GetEnvironmentVariable("LOG_CONTAINER_NAME");
+            string connectionString = Environment.GetEnvironmentVariable("LOG_CONNECTIONSTRING");
+            if (containerName == null)
+            {
+                connectionString = MyConfig.GetValue<string>("LOG:CONTAINER_NAME");
+                containerName = MyConfig.GetValue<string>("LOG:CONNECTIONSTRING");
+            }
             Log.Logger = new LoggerConfiguration()
                  .WriteTo.Console().WriteTo.Debug(outputTemplate: DateTime.Now.ToString()).WriteTo.File("./logs/log-.txt", rollingInterval: RollingInterval.Day)
                  .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning)
@@ -46,7 +48,7 @@ namespace RestService.Assets
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
                     webBuilder.UseStartup<Startup>()
-                   .UseUrls("http://*:6011");
+                    .UseUrls("http://*:6011");
                 });
     }
 }

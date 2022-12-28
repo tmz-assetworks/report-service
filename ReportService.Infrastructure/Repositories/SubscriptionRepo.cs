@@ -11,7 +11,7 @@ using System.Net;
 
 namespace ReportService.Infrastructure.Repositories
 {
-    public class SubscriptionRepo : OcppRepository<SubscriptionTransationReport>, ISubscriptionRepository
+    public class SubscriptionRepo : OcppRepository<PaymentTransaction>, ISubscriptionRepository
     {
         public SubscriptionRepo(dbContext dbContext,TokenBase token) : base(dbContext,token)
         {
@@ -26,40 +26,41 @@ namespace ReportService.Infrastructure.Repositories
             {
                 if (!string.IsNullOrEmpty(subscriptionRequest.OperatorId))
                 {
-                    var monthlies = _dbContext.SubscriptionTransationReport.ToList().Where(x => x.CustomerId.ToString() == subscriptionRequest.OperatorId).GroupBy(y =>
+                    var monthlies = _dbContext.Users.ToList().Join (_dbContext.OperatorUserMapper, u=>u.Id,op => op.UserId, (u, op) => new {u,op}).Join(_dbContext.PaymentTransaction, opp=>opp.op.LocationId, py => py.LocationId, (opp, py) => new {opp,py}).Where(x => x.opp.u.ObjectId == subscriptionRequest.OperatorId).Where(y=>y.py.SubscriptionPlanId !=0)
+                        .GroupBy(y =>
                                                new
                                                {
-                                                   y.CreatedOn.Month,
-                                                   y.CreatedOn.Year
+                                                   y.py.CreatedOn.Month,
+                                                   y.py.CreatedOn.Year
                                                }).Select(n => new MonthlySubscription()
                                                {
-                                                   MontlyPrice = n.Sum(x => x.Price),
-                                                   MonthYear = n.Min(r => r.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
-                                                   svalue = n.Min(r => r.CreatedOn.ToString("yyyyMM"))
+                                                   MontlyPrice =(float)n.Sum(x => x.py.TotalAmount),
+                                                   MonthYear = n.Min(r => r.py.CreatedOn.ToString("MMM")).ToString() + " " + n.Key.Year.ToString(),
+                                                   svalue = n.Min(r => r.py.CreatedOn.ToString("yyyyMM"))
                                                }).OrderBy(t => t.svalue).ToList();
 
-
-                    var Yearlyes = _dbContext.SubscriptionTransationReport.ToList().Where(x => x.CustomerId.ToString() == subscriptionRequest.OperatorId).GroupBy(y =>
+                    var Yearlyes = _dbContext.Users.ToList().Join(_dbContext.OperatorUserMapper, u => u.Id, op => op.UserId, (u, op) => new { u, op }).Join(_dbContext.PaymentTransaction, opp => opp.op.LocationId, py => py.LocationId, (opp, py) => new { opp, py }).Where(x => x.opp.u.ObjectId == subscriptionRequest.OperatorId).Where(y => y.py.SubscriptionPlanId != 0).GroupBy(y =>
                                                new
                                                {
-                                                   y.CreatedOn.Year
+                                                   y.py.CreatedOn.Year
                                                }).Select(n => new YearlySubscription()
                                                {
-                                                   YearlyPrice = n.Sum(x => x.Price),
+                                                   YearlyPrice = (float)n.Sum(x => x.py.TotalAmount),
                                                    Year = n.Key.Year.ToString()
                                                }).OrderBy(t => t.Year).ToList();
 
-                    var subscriptiontype = _dbContext.SubscriptionTransationReport.ToList().Where(x => x.CustomerId.ToString() == subscriptionRequest.OperatorId).GroupBy(y =>
+                var subscriptiontype = _dbContext.Users.ToList().Where(x => x.ObjectId == subscriptionRequest.OperatorId).Join(_dbContext.OperatorUserMapper, u => u.Id, op => op.UserId, (u, op) => new { u, op }).Join(_dbContext.PaymentTransaction, opp => opp.op.LocationId, py => py.LocationId, (opp, py) => new { opp, py }).Join(_dbContext.SubscriptionPlan, spop=> spop.py.SubscriptionPlanId, sp => sp.Id, (spop, sp) => new {spop,sp})
+                    .GroupBy(y =>
                                                new
                                                {
-                                                   y.PricingPlanName
+                                                   y.sp.SubscriptionPlanName
                                                }).Select(n => new SubscriptionType()
                                                {
-                                                   SubPrice = n.Sum(x => x.Price),
-                                                   SubType = n.Key.PricingPlanName
+                                                   SubPrice = (float)n.Sum(x => x.spop.py.TotalAmount),
+                                                   SubType = n.Key.SubscriptionPlanName
                                                }).ToList();
-                    
-                    subscriptionRPResponse.data =
+
+                subscriptionRPResponse.data =
                         new List<Alldata>() {
                       new Alldata(){
                       monthlydata = monthlies,
@@ -97,23 +98,80 @@ namespace ReportService.Infrastructure.Repositories
         }
         async Task<List<GetSubscription>> ISubscriptionRepository.GetAllSubscription(AllSubscriptionRequest subscriptionRequest)
         {
-            List<GetSubscription> result = new List<GetSubscription>();
+            List<GetSubscription> result=new List<GetSubscription>();
+            AllSubscriptionResponse subscriptionrepo = new AllSubscriptionResponse();
             try
             {
+                if (!string.IsNullOrEmpty(subscriptionRequest.fromdate) || !string.IsNullOrEmpty(subscriptionRequest.todate))
+                {
+                    if (!string.IsNullOrEmpty(subscriptionRequest.fromdate) && !string.IsNullOrEmpty(subscriptionRequest.todate))
                     {
-                        result = (from m in _dbContext.SubscriptionTransationReport
-                                  where (m.CustomerId == subscriptionRequest.OperatorId)
+                        subscriptionRequest.fromdate = Convert.ToDateTime(subscriptionRequest.fromdate).ToString("yyyy-MM-dd");
+                        subscriptionRequest.todate = Convert.ToDateTime(subscriptionRequest.todate).ToString("yyyy-MM-dd");
+                        result = (from u in _dbContext.Users.Where(u => u.ObjectId == subscriptionRequest.OperatorId)
+                                  join o in _dbContext.OperatorUserMapper on u.Id equals o.UserId
+                                  join p in _dbContext.PaymentTransaction on o.LocationId equals p.LocationId
+                                  join s in _dbContext.SubscriptionPlan on p.SubscriptionPlanId equals s.Id
+                                  join l in _dbContext.Locations on p.LocationId equals l.Id
                                   select new GetSubscription
                                   {
-                                      Id = m.Id,
-                                      CustomerName = m.CustomerName,
-                                      PricingPlanName = m.PricingPlanName,
-                                      Price = m.Price,
-                                      CreatedOn = m.CreatedOn,
-                                  })
-                            .ToList();
+                                      Id = p.Id,
+                                      SubscriptionPlan = s.SubscriptionPlanName,
+                                      TotalAmount = p.TotalAmount,
+                                      Remark = p.Remark,
+                                      CreatedOn = p.CreatedOn,
+                                      LocationName = l.LocationName,
+                                      VIN = p.VIN,
+                                      RFID = p.RFID,
+                                      SalesTax = p.SalesTax,
+                                      TransactionFee = p.TransactionFee,
+                                      Tax = p.Tax,
+                                      GracePeriod = p.GracePeriod,
+                                      ConsumedEnergy = p.ConsumedEnergy,
+                                      ConsumedTime = p.ConsumedTime,
+                                      PaymentStatus = p.PaymentStatus,
+                                      ModifiedOn = p.ModifiedOn,
+                                  }).ToList<GetSubscription>();
+                        result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
+                        if (result != null)
+                        {
+                            if (!string.IsNullOrEmpty(subscriptionRequest.fromdate))
+                            {
+                                result = result.Where(o => Convert.ToDateTime(o.CreatedOn) >= Convert.ToDateTime(subscriptionRequest.fromdate) && Convert.ToDateTime(o.CreatedOn) <= Convert.ToDateTime(subscriptionRequest.todate)).ToList();
+                            }
+                        }
                     }
-                    
+                }
+                else
+                {
+                    result = (from u in _dbContext.Users.Where(u => u.ObjectId == subscriptionRequest.OperatorId)
+                              join o in _dbContext.OperatorUserMapper on u.Id equals o.UserId
+                              join p in _dbContext.PaymentTransaction on o.LocationId equals p.LocationId
+                              join s in _dbContext.SubscriptionPlan on p.SubscriptionPlanId equals s.Id
+                              join l in _dbContext.Locations on p.LocationId equals l.Id
+                              select new GetSubscription
+                              {
+                                  Id = p.Id,
+                                  SubscriptionPlan = s.SubscriptionPlanName,
+                                  TotalAmount = p.TotalAmount,
+                                  Remark = p.Remark,
+                                  CreatedOn = p.CreatedOn,
+                                  LocationName = l.LocationName,
+                                  VIN = p.VIN,
+                                  RFID = p.RFID,
+                                  SalesTax = p.SalesTax,
+                                  TransactionFee = p.TransactionFee,
+                                  Tax = p.Tax,
+                                  GracePeriod = p.GracePeriod,
+                                  ConsumedEnergy = p.ConsumedEnergy,
+                                  ConsumedTime = p.ConsumedTime,
+                                  PaymentStatus = p.PaymentStatus,
+                                  ModifiedOn = p.ModifiedOn,
+                              }).ToList<GetSubscription>();
+                    result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
+
+                }
+
             }
             catch(Exception ex)
             {

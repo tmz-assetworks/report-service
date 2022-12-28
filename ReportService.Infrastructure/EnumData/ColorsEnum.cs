@@ -47,7 +47,7 @@ namespace ReportService.Infrastructure.EnumData
             Active = 4,
 
             [Display(Name = "#345653")]
-            Abort = 5,
+            Aborted = 5,
             
             [Display(Name = "#757575")]
             Faulted = 6,
