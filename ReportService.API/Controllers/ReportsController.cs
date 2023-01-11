@@ -184,10 +184,11 @@ namespace ReportService.API.Controllers
                 }              
                 else
                 {
+                    
                     obj.StatusMessage = RespnoseMessage.Record_not_found;
                     obj.StatusCode = 200;
                 }
-                obj.data=obj.data.OrderBy(x => x.svalue).Where(e => Convert.ToDouble(e.Gasolinegallon) > 0).ToList();
+                obj.data = obj.data.OrderBy(x => x.svalue).ToList();
                 return obj == null ? NotFound() : this.Ok(obj);
             }
             catch (Exception ex)
