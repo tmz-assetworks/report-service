@@ -95,5 +95,9 @@ namespace ReportService.Core.Response
         public string LocationName { get; set; }
         public string? VIN { get; set; }
         public string? RFID { get; set; }
+        public DateTime? StartTime { get; set; }
+        public DateTime? EndTime { get; set; }
+        public string Duration { get; set; }
+        public double? UnitCost { get; set; }
     }
 }
