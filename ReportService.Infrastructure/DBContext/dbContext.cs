@@ -39,6 +39,7 @@ namespace ReportService.Infrastructure.DBContext
         public DbSet<Core.Entities.Users> Users { get; set; }
         public DbSet<SubscriptionPlanType> SubscriptionPlanType { get; set; }
         public DbSet<Locations> Locations { get; set; }
+        public DbSet<PricePlan> PricePlan { get; set; }
         public virtual DbSet<Charger> Charger { get; set; }
         public virtual DbSet<LocationAddress> LocationAddress { get; set; }
 

@@ -1,3 +1,4 @@
+using Nest;
 using ReportService.Core.Entities;
 using ReportService.Core.PagingHelper;
 using ReportService.Core.Repository;
@@ -99,6 +100,7 @@ namespace ReportService.Infrastructure.Repositories
                                   join o in _dbContext.OperatorUserMapper on u.Id equals o.UserId
                                   join p in _dbContext.PaymentTransaction on o.LocationId equals p.LocationId
                                   join l in _dbContext.Locations on p.LocationId equals l.Id
+                                  join cs in _dbContext.ChargingSessions on p.ChargingSessionId equals cs.Id
                                   select new GetTransaction
                                   {
                                       Id = p.Id,
@@ -107,7 +109,9 @@ namespace ReportService.Infrastructure.Repositories
                                       CreatedOn = p.CreatedOn,
                                       LocationName = l.LocationName,
                                       VIN = p.VIN,
+                                      Duration="",
                                       RFID = p.RFID,
+                                      UnitCost = _dbContext.PricePlan.Where(x => x.Id == p.PricePlanId).Select(y => y.Price).FirstOrDefault(),
                                       SalesTax = p.SalesTax,
                                       TransactionFee = p.TransactionFee,
                                       Tax = p.Tax,
@@ -116,6 +120,8 @@ namespace ReportService.Infrastructure.Repositories
                                       ConsumedTime = p.ConsumedTime,
                                       PaymentStatus = p.PaymentStatus,
                                       ModifiedOn = p.ModifiedOn,
+                                      StartTime=cs.StartTime,
+                                      EndTime=cs.EndTime,
                                   }).ToList<GetTransaction>();
                         result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
                         if (result != null)
@@ -133,6 +139,7 @@ namespace ReportService.Infrastructure.Repositories
                               join o in _dbContext.OperatorUserMapper on u.Id equals o.UserId
                               join p in _dbContext.PaymentTransaction on o.LocationId equals p.LocationId
                               join l in _dbContext.Locations on p.LocationId equals l.Id
+                              join cs in _dbContext.ChargingSessions on p.ChargingSessionId equals cs.Id
                               select new GetTransaction
                               {
                                   Id = p.Id,
@@ -140,6 +147,8 @@ namespace ReportService.Infrastructure.Repositories
                                   Remark = p.Remark,
                                   CreatedOn = p.CreatedOn,
                                   LocationName = l.LocationName,
+                                  Duration="",
+                                  UnitCost = _dbContext.PricePlan.Where(x=>x.Id==p.PricePlanId).Select(y=>y.Price).FirstOrDefault(),
                                   VIN = p.VIN,
                                   RFID = p.RFID,
                                   SalesTax = p.SalesTax,
@@ -150,12 +159,31 @@ namespace ReportService.Infrastructure.Repositories
                                   ConsumedTime = p.ConsumedTime,
                                   PaymentStatus = p.PaymentStatus,
                                   ModifiedOn = p.ModifiedOn,
+                                  StartTime = cs.StartTime,
+                                  EndTime = cs.EndTime,
                               }).ToList<GetTransaction>();
                     result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
 
                 }
 
+                if (result.Count > 0)
+                {
+                    foreach (var s in result)
+                    {
 
+                        if (s.EndTime.HasValue && s.StartTime.HasValue)
+                        {
+                            System.TimeSpan diff1 = (TimeSpan)(s.EndTime - s.StartTime);
+                            int total_seconds = (int)diff1.TotalSeconds;
+                            int hours = total_seconds / (60 * 60);
+                            int remaining_seconds = total_seconds - hours * (60 * 60);
+                            int minutes = remaining_seconds / 60;
+                            int seconds = remaining_seconds % 60;
+
+                            s.Duration = string.Format("{0:#00}:{1:#00}:{2:#00}", hours, minutes, seconds);
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
