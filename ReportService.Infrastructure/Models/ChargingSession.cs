@@ -20,5 +20,6 @@ namespace ReportService.Core.Models
         public DateTime? EndTime { get; set; }
         public DateTime? CreatedAt { get; set; }
         public DateTime? ModifiedAt { get; set; }
-    }
+		public string? RfId { get; set; }
+	}
 }
