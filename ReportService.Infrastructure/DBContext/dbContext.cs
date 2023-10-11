@@ -49,7 +49,9 @@ namespace ReportService.Infrastructure.DBContext
      
        // public virtual DbSet<Users> Users { get; set; }
         public virtual DbSet<Port> Port { get; set; }
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
+		public virtual DbSet<VehicleRFID> VehicleRFID { get; set; }
+		public virtual DbSet<Vehicle> Vehicle { get; set; }
+		protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<ChargingSession>(entity =>
             {
