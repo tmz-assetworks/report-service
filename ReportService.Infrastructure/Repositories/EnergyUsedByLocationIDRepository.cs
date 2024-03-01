@@ -50,10 +50,14 @@ namespace ReportService.Infrastructure.Repositories
                 if (res.Count <= 0)
                 {
                     res = getstatus();
-                    obj.StatusMessage = "Record Found";
+                    obj.StatusMessage = "Record not Found";
+                    //obj.StatusMessage = "Record Found";
+
                 }
                 else
-                { obj.StatusMessage = "Record not Found"; }
+                { obj.StatusMessage = "Record Found";
+                    //obj.StatusMessage = "Record not Found";
+                }
                     
                 obj.StatusCode = 200;
                 obj.data = res;
@@ -72,10 +76,10 @@ namespace ReportService.Infrastructure.Repositories
             List<UpcomingSessionsResponse> chargingSessionByLocationBOs = new List<UpcomingSessionsResponse>();
 
 
-            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Philadelphia", Counts = 0 });
-            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Austin Public Works", Counts = 0 });
-            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Alaska", Counts = 0 });
-            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "Fleet Services", Counts = 0 });
+            chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "", Counts = 0 });
+            //chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "", Counts = 0 });
+            //chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "", Counts = 0 });
+            //chargingSessionByLocationBOs.Add(new UpcomingSessionsResponse() { value = "", Counts = 0 });
             return chargingSessionByLocationBOs;
         }
            
