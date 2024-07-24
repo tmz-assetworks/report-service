@@ -30,32 +30,6 @@ variables:
   sonarProjectKey: "AssetworksLLC_INN-CMS-report-service"
 
 stages:
-- stage: Analyze
-  jobs:
-  - job: AnalyzeSourceCode
-    displayName: 'Analyze Source Code'
-    steps:
-
-      - task: SonarCloudPrepare@2
-        displayName: 'Prepare Analysis'
-        inputs:
-          SonarCloud: 'Sonarcloud-CMS'
-          organization: '$(sonarOrg)'
-          scannerMode: 'CLI'
-          configMode: 'manual'
-          cliProjectKey: '$(sonarProjectKey)'
-          cliSources: '.'
-
-      - task: SonarCloudAnalyze@2
-        displayName: 'Run Code Analysis'
-        inputs:
-          jdkversion: 'JAVA_HOME_17_X64'
-      
-      - task: SonarCloudPublish@2
-        displayName: 'Publish Analysis'
-        inputs:
-          pollingTimeoutSec: '300'
-
 - stage: BuildAndPublish
   displayName: 'Build and Publish Artifacts'
   jobs: 
@@ -78,6 +52,14 @@ stages:
           command: 'restore'
           projects: '**/$(projectName)'
           feedsToUse: 'select'
+
+      # prepare the sonar cloud analysis
+      - task: SonarCloudPrepare@2
+        inputs:
+          SonarCloud: 'Sonarcloud-CMS'
+          organization: '$(sonarOrg)'
+          scannerMode: 'MSBuild'
+          projectKey: '$(sonarProjectKey)'
       
       # build the api project
       - task: DotNetCoreCLI@2
@@ -85,6 +67,18 @@ stages:
         inputs:
           command: 'build'
           projects: '**/$(projectName)'
+
+      # run code analysis
+      - task: SonarCloudAnalyze@2
+        displayName: 'Run Code Analysis'
+        inputs:
+          jdkversion: 'JAVA_HOME_17_X64'
+
+      # publish the code analysis
+      - task: SonarCloudPublish@2
+        displayName: 'Publish Analysis'
+        inputs:
+          pollingTimeoutSec: '300'
       
       # publish the api project to the artifact directory
       - task: DotNetCoreCLI@2
