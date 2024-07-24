@@ -48,13 +48,14 @@ stages:
       # restore the api project
       - task: DotNetCoreCLI@2
         displayName: 'Restore Service'
-        inputs:        
+        inputs:
           command: 'restore'
           projects: '**/$(projectName)'
           feedsToUse: 'select'
 
       # prepare the sonar cloud analysis
       - task: SonarCloudPrepare@2
+        displayName: 'Prepare SonarCloud Analysis'
         inputs:
           SonarCloud: 'Sonarcloud-CMS'
           organization: '$(sonarOrg)'
@@ -76,7 +77,7 @@ stages:
 
       # publish the code analysis
       - task: SonarCloudPublish@2
-        displayName: 'Publish Analysis'
+        displayName: 'Publish Code Analysis'
         inputs:
           pollingTimeoutSec: '300'
       
