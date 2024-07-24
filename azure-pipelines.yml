@@ -26,76 +26,107 @@ variables:
   projectFolderName: 'ReportService.API'
   projectName: 'ReportService.API.csproj'
   runDateTag: $[format('{0:yyyyMMddHHmmss}', pipeline.startTime)]
+  sonarOrg: "assetworks-fleet"
+  sonarProjectKey: "AssetworksLLC_INN-CMS-report-service"
 
-jobs: 
-- job: PublishServiceArtifacts
-  displayName: 'Publish Service Artifacts'
-  steps:
+stages:
+- stage: Analyze
+  jobs:
+  - job: AnalyzeSourceCode
+    displayName: 'Analyze Source Code'
+    steps:
 
-    # ensure the build agent is using .NET 6
-    - task: UseDotNet@2
-      displayName: 'Use .NET 6 SDK'
-      inputs:
-        packageType: sdk
-        version: 6.x
-        installationPath: $(Agent.ToolsDirectory)/dotnet
-    
-    # restore the api project
-    - task: DotNetCoreCLI@2
-      displayName: 'Restore Service'
-      inputs:        
-        command: 'restore'
-        projects: '**/$(projectName)'
-        feedsToUse: 'select'
-    
-    # build the api project
-    - task: DotNetCoreCLI@2
-      displayName: 'Build Service'
-      inputs:
-        command: 'build'
-        projects: '**/$(projectName)'
-    
-    # publish the api project to the artifact directory
-    - task: DotNetCoreCLI@2
-      displayName: 'Publish Service'
-      inputs:
-        command: 'publish'
-        nobuild: true
-        publishWebProjects: false
-        projects: '**/$(projectName)'
-        arguments: '--configuration Release --output $(Build.ArtifactStagingDirectory)'
-        zipAfterPublish: false
+      - task: SonarCloudPrepare@2
+        displayName: 'Prepare Analysis'
+        inputs:
+          SonarCloud: 'Sonarcloud-CMS'
+          organization: '$(sonarOrg)'
+          scannerMode: 'CLI'
+          configMode: 'manual'
+          cliProjectKey: '$(sonarProjectKey)'
+          cliSources: '.'
 
-    # rename the publish folder
-    - task: PowerShell@2
-      displayName: Rename Publish folder
-      inputs:
-        targetType: 'inline'
-        script: |
-          Rename-Item -Path "$(Build.ArtifactStagingDirectory)/$(projectFolderName)" -NewName "publish"
+      - task: SonarCloudAnalyze@2
+        displayName: 'Run Code Analysis'
+        inputs:
+          jdkversion: 'JAVA_HOME_17_X64'
+      
+      - task: SonarCloudPublish@2
+        displayName: 'Publish Analysis'
+        inputs:
+          pollingTimeoutSec: '300'
 
-    # copy the docker file to the artifact directory
-    - task: CopyFiles@2
-      displayName: 'Copy Dockerfile'
-      inputs:
-        SourceFolder: '$(Build.SourcesDirectory)'
-        Contents: '**/$(projectFolderName)/Dockerfile'
-        TargetFolder: '$(Build.ArtifactStagingDirectory)'
-        flattenFolders: true
+- stage: BuildAndPublish
+  displayName: 'Build and Publish Artifacts'
+  jobs: 
+  - job: PublishServiceArtifacts
+    displayName: 'Publish Service Artifacts'
+    steps:
 
-    # add build tags
-    - task: PowerShell@2
-      displayName: Add Build Tags
-      inputs:
-        targetType: 'inline'
-        script: |
-          Write-Host "##vso[build.addbuildtag]$(runDateTag)"
-          Write-Host "##vso[build.addbuildtag]$(Build.SourceBranchName)"
-    
-    # publish the artifacts
-    - task: PublishBuildArtifacts@1
-      displayName: 'Publish Artifacts'
-      inputs:
-        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
-        ArtifactName: 'drop'
-        publishLocation: 'Container'
+      # ensure the build agent is using .NET 6
+      - task: UseDotNet@2
+        displayName: 'Use .NET 6 SDK'
+        inputs:
+          packageType: sdk
+          version: 6.x
+          installationPath: $(Agent.ToolsDirectory)/dotnet
+      
+      # restore the api project
+      - task: DotNetCoreCLI@2
+        displayName: 'Restore Service'
+        inputs:        
+          command: 'restore'
+          projects: '**/$(projectName)'
+          feedsToUse: 'select'
+      
+      # build the api project
+      - task: DotNetCoreCLI@2
+        displayName: 'Build Service'
+        inputs:
+          command: 'build'
+          projects: '**/$(projectName)'
+      
+      # publish the api project to the artifact directory
+      - task: DotNetCoreCLI@2
+        displayName: 'Publish Service'
+        inputs:
+          command: 'publish'
+          nobuild: true
+          publishWebProjects: false
+          projects: '**/$(projectName)'
+          arguments: '--configuration Release --output $(Build.ArtifactStagingDirectory)'
+          zipAfterPublish: false
+
+      # rename the publish folder
+      - task: PowerShell@2
+        displayName: Rename Publish folder
+        inputs:
+          targetType: 'inline'
+          script: |
+            Rename-Item -Path "$(Build.ArtifactStagingDirectory)/$(projectFolderName)" -NewName "publish"
+
+      # copy the docker file to the artifact directory
+      - task: CopyFiles@2
+        displayName: 'Copy Dockerfile'
+        inputs:
+          SourceFolder: '$(Build.SourcesDirectory)'
+          Contents: '**/$(projectFolderName)/Dockerfile'
+          TargetFolder: '$(Build.ArtifactStagingDirectory)'
+          flattenFolders: true
+
+      # add build tags
+      - task: PowerShell@2
+        displayName: Add Build Tags
+        inputs:
+          targetType: 'inline'
+          script: |
+            Write-Host "##vso[build.addbuildtag]$(runDateTag)"
+            Write-Host "##vso[build.addbuildtag]$(Build.SourceBranchName)"
+      
+      # publish the artifacts
+      - task: PublishBuildArtifacts@1
+        displayName: 'Publish Artifacts'
+        inputs:
+          PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+          ArtifactName: 'drop'
+          publishLocation: 'Container'
