@@ -91,25 +91,25 @@ namespace ReportService.API
                 });
             });
             services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
-            services.AddMediatR(typeof(SubscriptionRepo).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(SubscriptionRepo).GetTypeInfo().Assembly));
 
             services.AddTransient<ISubscriptionRepository,SubscriptionRepo>();
 
-            services.AddMediatR(typeof(TransationRpository).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(TransationRpository).GetTypeInfo().Assembly));
 
             services.AddTransient<ITransationRepository, TransationRpository>();
-            services.AddMediatR(typeof(SubscriptionHandler).GetTypeInfo().Assembly);
-            services.AddMediatR(typeof(GetChargingSessionHandler).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(SubscriptionHandler).GetTypeInfo().Assembly));
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetChargingSessionHandler).GetTypeInfo().Assembly));
             services.AddTransient<IChargerSessionRepository, ChargingSessionRepository>();
-            services.AddMediatR(typeof(GetChargingSessionlenghtHandler).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetChargingSessionlenghtHandler).GetTypeInfo().Assembly));
             services.AddTransient<IChargerSessionLenghtRepository, ChargingSessionLenghtRepository>();
-            services.AddMediatR(typeof(GetUpcomingSessionByLocationIDHandler).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetUpcomingSessionByLocationIDHandler).GetTypeInfo().Assembly));
             services.AddTransient<IUpcomingSessionByLocationIDRepository,UpcomingSessionByLocationIDRepository>();
 
             services.AddTransient<IMTCoSavedEnergyRepository, MTCoSavedEnergyRepository>();
-            services.AddMediatR(typeof(GetEnergyByLocationIDHandler).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetEnergyByLocationIDHandler).GetTypeInfo().Assembly));
             services.AddTransient<IEnergyByLocationIDRepository, EnergyByLocationIDRepository>();
-            services.AddMediatR(typeof(GetMilesAddedByLocationHandler).GetTypeInfo().Assembly);
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetMilesAddedByLocationHandler).GetTypeInfo().Assembly));
             services.AddTransient<IMilesAddedByLocationQueryRepository, MilesAddedByLocationRepository>();
             services.AddHealthChecks()
                 .AddCheck<ReportHealthCheck>("example_health_check");
