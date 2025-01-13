@@ -16,9 +16,11 @@ namespace ReportService.Infrastructure.Repositories
     public class EnergyByLocationIDRepository : OcppRepository<EnergyUsedBOForChartResponse>, IEnergyByLocationIDRepository
     {
         TokenBase _tokenBase;
-        public EnergyByLocationIDRepository(Infrastructure.DBContext.dbContext dbContext,TokenBase token) : base(dbContext,token)
+        private readonly ILocationRepository _locationRepository;
+        public EnergyByLocationIDRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext,token)
         {
             _tokenBase = token;
+            _locationRepository = locationRepository;
         }
         async Task<EnergyUsedBOForChartResponse> IEnergyByLocationIDRepository.GetEnergyByLocationID(List<int> location, string duration, string chargeBoxId)
         {
@@ -47,12 +49,11 @@ namespace ReportService.Infrastructure.Repositories
                     interval = new TimeSpan(24, 0, 0);
                     laveltype = "month";
                 }
+                List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
                 List<EnergyUsedChartBO> res = (from s in _dbContext.ChargingSessions
                                                where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now && s.EndMeterValue > 0
                                                join charger in _dbContext.Charger on s.ChargerId equals charger.Id
-                                               join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)x.Id)) : _dbContext.Locations on charger.LocationId equals locations.Id 
-                                               join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
-                                               on locations.Id equals userMap.LocationId
+                                               join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)(x.Id)) && locationList.Contains(x.Id)) : _dbContext.Locations.Where(x => locationList.Contains(x.Id)) on charger.LocationId equals locations.Id
                                                select new EnergyUsedChartBO
                                                {
                                                    StartMeterValue = s.StartMeterValue.Value,

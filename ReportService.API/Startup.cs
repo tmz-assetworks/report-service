@@ -111,6 +111,7 @@ namespace ReportService.API
             services.AddTransient<IEnergyByLocationIDRepository, EnergyByLocationIDRepository>();
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetMilesAddedByLocationHandler).GetTypeInfo().Assembly));
             services.AddTransient<IMilesAddedByLocationQueryRepository, MilesAddedByLocationRepository>();
+            services.AddTransient<ILocationRepository, LocationRepository>();
             services.AddHealthChecks()
                 .AddCheck<ReportHealthCheck>("example_health_check");
 

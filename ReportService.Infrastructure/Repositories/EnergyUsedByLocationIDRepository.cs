@@ -1,10 +1,12 @@
 ﻿using Newtonsoft.Json;
+using ReportService.Core.Entities;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
 //using ReportService.Core.Responses;
 //using PortalRestService.Core.Responses;
 using ReportService.Helper;
 using ReportService.Infrastructure.Helper;
+using ReportService.Infrastructure.Models;
 using ReportService.Infrastructure.Repositories.Repository;
 using System.Text;
 
@@ -14,9 +16,11 @@ namespace ReportService.Infrastructure.Repositories
     public class UpcomingSessionByLocationIDRepository : OcppRepository<UpcomingSessionBOForChartResponse>, IUpcomingSessionByLocationIDRepository
     {
         TokenBase _tokenBase;
-        public UpcomingSessionByLocationIDRepository(Infrastructure.DBContext.dbContext dbContext, TokenBase token) : base(dbContext,token)
+        private readonly ILocationRepository _locationRepository;
+        public UpcomingSessionByLocationIDRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext,token)
         {
             _tokenBase = token;
+            _locationRepository = locationRepository;
         }
 
 
@@ -26,15 +30,13 @@ namespace ReportService.Infrastructure.Repositories
             DispenserByLocationIdResponse dispenserByLocationIdResponse = new DispenserByLocationIdResponse();
             try
             {
-                
 
-               List<UpcomingSessionsResponse> res = (from s in _dbContext.ChargerStatuses.ToList() where  s.ReservationExpiryDate is not null
+                List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
+                List<UpcomingSessionsResponse> res = (from s in _dbContext.ChargerStatuses.ToList() where  s.ReservationExpiryDate is not null
                                                      join charger in _dbContext.Charger on s.ChargerId equals charger.Id
-                                                     join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)x.Id)) : _dbContext.Locations on charger.LocationId equals locations.Id
-                                                     join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
-                                                     on locations.Id equals userMap.LocationId
-
-                                                     select new UpcomingSessionChartBO
+                                                     join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)(x.Id)) && locationList.Contains(x.Id)) : _dbContext.Locations.Where(x => locationList.Contains(x.Id)) on charger.LocationId equals locations.Id
+                
+                                                      select new UpcomingSessionChartBO
                                                { 
                                                    value= locations.LocationName,
            

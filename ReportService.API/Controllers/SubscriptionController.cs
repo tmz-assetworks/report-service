@@ -170,6 +170,7 @@ namespace ReportService.API.Controllers
             AllTransactionResponse allTransactionResponse = new AllTransactionResponse();
             try
             {
+                _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
                 if (transactionRequest.PageSize == 0) transactionRequest.PageSize = 10;
                 if (transactionRequest.PageNumber == 0) transactionRequest.PageNumber = 1;
                 var result = await _mediator.Send(new GetAllListTransactionQuery(transactionRequest));

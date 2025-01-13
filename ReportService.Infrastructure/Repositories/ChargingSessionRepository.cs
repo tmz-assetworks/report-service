@@ -10,14 +10,17 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using ReportService.Infrastructure.Helper;
+using ReportService.Core.Repository.Base;
 
 namespace ReportService.Infrastructure.Repositories
 {
     public class ChargingSessionRepository : OcppRepository<ChargerSessionByLocationResponse>, IChargerSessionRepository
     {
         TokenBase _tokenBase;
-        public ChargingSessionRepository(Infrastructure.DBContext.dbContext dbContext, TokenBase token) : base(dbContext, token)
+        private readonly ILocationRepository _locationRepository;
+        public ChargingSessionRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext, token)
         {
+            _locationRepository = locationRepository;
             _tokenBase = token;
         }
         async Task<ChargingSessionByLocationForChartResponse> IChargerSessionRepository.GetChargerSession(List<int> locations, string duration, string ChargeBoxId)
@@ -52,13 +55,11 @@ namespace ReportService.Infrastructure.Repositories
                     interval = new TimeSpan(24, 0, 0);
                     laveltype = "month";
                 }
+                List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
                 List<ChargingSessionByLocationBO> res = (from s in ChargeBoxId != "" ? _dbContext.ChargingSessions.ToList().Where(o => ChargeBoxId.Equals(o.DeviceId) && o.DeviceId != null) : _dbContext.ChargingSessions.ToList()
                                                          where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now
                                                          join charger in _dbContext.Charger on s.ChargerId equals charger.Id
-                                                         join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)(x.Id))) : _dbContext.Locations on charger.LocationId equals location.Id
-                                                         join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
-                                                         on location.Id equals userMap.LocationId
-
+                                                         join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)(x.Id)) && locationList.Contains(x.Id)) : _dbContext.Locations.Where(x => locationList.Contains(x.Id)) on charger.LocationId equals location.Id
                                                          select new ChargingSessionByLocationBO
                                                          {
                                                              Id = s.Id,
