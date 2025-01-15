@@ -16,13 +16,10 @@ namespace ReportService.Infrastructure.Repositories
 {
     public class ChargingSessionLenghtRepository : OcppRepository<ChargerSessionByLocationResponse>, IChargerSessionLenghtRepository
     {
-        TokenBase _tokenBase;
         private readonly ILocationRepository _locationRepository;
         public ChargingSessionLenghtRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, Helper.TokenBase token) : base(dbContext,token)
         {
-            _tokenBase = token;
             _locationRepository = locationRepository;
-
         }
         async Task<ChargingSessionLenghtByLocationForChartResponse> IChargerSessionLenghtRepository.GetChargerSessionLenght(List<int> locations, string duration, string ChargeBoxId)
         {

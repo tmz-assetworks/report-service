@@ -24,7 +24,6 @@ namespace ReportService.Infrastructure.Repositories
         private readonly double gasolineInKiloWatt = 0;
         private readonly double lbsofCO2emitted = 0;
         private readonly IConfiguration _configuration;
-        TokenBase _tokenBase;
         private readonly ILocationRepository _locationRepository;
         public MTCoSavedEnergyRepository(DBContext.dbContext dbContext, ILocationRepository locationRepository, IConfiguration configuration, TokenBase token) : base(dbContext, token)
         {
@@ -32,7 +31,6 @@ namespace ReportService.Infrastructure.Repositories
             gasolineInKiloWatt = (double)Convert.ToDouble(this._configuration.GetSection("GasolineIoKiloWatt").GetSection("GallongasolineKiloWatt").Value);
             lbsofCO2emitted = (double)Convert.ToDouble(this._configuration.GetSection("GasolineIoKiloWatt").GetSection("lbsofCO2emitted").Value);
             perkwtRate = (double)Convert.ToDouble(this._configuration.GetSection("EneryRatePerKg").GetSection("perkwtRate").Value);
-            _tokenBase = token;
             _locationRepository = locationRepository;
         }
 

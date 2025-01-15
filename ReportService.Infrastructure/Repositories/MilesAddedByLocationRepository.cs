@@ -16,7 +16,6 @@ namespace ReportService.Infrastructure.Repositories
 {
     public class MilesAddedByLocationRepository : OcppRepository<MilesAddedByLocationChartResponse>, IMilesAddedByLocationQueryRepository
     {
-        TokenBase _tokenBase;
         private IConfiguration Configuration;
         private readonly string  fuleeffersiancy="";
         private readonly ILocationRepository _locationRepository;
@@ -24,54 +23,8 @@ namespace ReportService.Infrastructure.Repositories
         {
             Configuration = iConfig;
             fuleeffersiancy = this.Configuration.GetSection("Variable")["fuleeffersiancy"];
-            _tokenBase = token;
             _locationRepository = locationRepository;
-        }
-
-        public Task<MilesAddedByLocationChartResponse> AddAsync(MilesAddedByLocationChartResponse entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> DeleteActiveAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task DeleteAsync(MilesAddedByLocationChartResponse entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> DeleteDispenserAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> DeleteLocationAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<IReadOnlyList<MilesAddedByLocationChartResponse>> GetAllAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> GetByIdAsync(long id)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> UpdateAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> UpdateAsync(MilesAddedByLocationChartResponse entity, long id)
-        {
-            throw new NotImplementedException();
-        }
+        }        
 
         async Task<MilesAddedByLocationChartResponse> IMilesAddedByLocationQueryRepository.GetMilesAddedByLocation(List<int> location, string duration, string chargeBoxId)
         {
