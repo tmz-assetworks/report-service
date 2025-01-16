@@ -16,60 +16,15 @@ namespace ReportService.Infrastructure.Repositories
 {
     public class MilesAddedByLocationRepository : OcppRepository<MilesAddedByLocationChartResponse>, IMilesAddedByLocationQueryRepository
     {
-        TokenBase _tokenBase;
         private IConfiguration Configuration;
         private readonly string  fuleeffersiancy="";
-        public MilesAddedByLocationRepository(IConfiguration iConfig, Infrastructure.DBContext.dbContext dbContext,TokenBase token) : base(dbContext,token)
+        private readonly ILocationRepository _locationRepository;
+        public MilesAddedByLocationRepository(IConfiguration iConfig, Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext,token)
         {
             Configuration = iConfig;
             fuleeffersiancy = this.Configuration.GetSection("Variable")["fuleeffersiancy"];
-            _tokenBase = token;
-        }
-
-        public Task<MilesAddedByLocationChartResponse> AddAsync(MilesAddedByLocationChartResponse entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> DeleteActiveAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task DeleteAsync(MilesAddedByLocationChartResponse entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> DeleteDispenserAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> DeleteLocationAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<IReadOnlyList<MilesAddedByLocationChartResponse>> GetAllAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> GetByIdAsync(long id)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> UpdateAsync(MilesAddedByLocationChartResponse entity, long id, string types)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<MilesAddedByLocationChartResponse> UpdateAsync(MilesAddedByLocationChartResponse entity, long id)
-        {
-            throw new NotImplementedException();
-        }
+            _locationRepository = locationRepository;
+        }        
 
         async Task<MilesAddedByLocationChartResponse> IMilesAddedByLocationQueryRepository.GetMilesAddedByLocation(List<int> location, string duration, string chargeBoxId)
         {
@@ -81,33 +36,16 @@ namespace ReportService.Infrastructure.Repositories
                 if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
                     duration = "1";
                 
-                string laveltype = "time";
-                TimeSpan interval = new TimeSpan(4, 0, 0);
-                if (duration == "7")
-                {
-                    duration = "6";
-                    interval = new TimeSpan(24, 0, 0);
-                    laveltype = "day";
-                }
-                else
-                if (duration == "30")
-                {
-                    duration = "28";
-                    interval = new TimeSpan(24 * 7, 0, 0);
-                    laveltype = "date";
-                }
-                else
-                if (duration == "90")
-                {
-                    interval = new TimeSpan(24, 0, 0);
-                    laveltype = "month";
-                }
+                LevelIIntervalDuration Miobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
+                duration = Miobj.duration;
+                TimeSpan interval = Miobj.interval;
+                string laveltype = Miobj.laveltype;
+
+                List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
                 List<ChargingSessionByLocationBO> res = (from s in chargeBoxId != "" ? _dbContext.ChargingSessions.ToList().Where(o => chargeBoxId.Equals(o.DeviceId)) : _dbContext.ChargingSessions.ToList()
                                                          where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now
                                                          join charger in _dbContext.Charger on s.ChargerId equals charger.Id
-                                                         join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)x.Id)) : _dbContext.Locations on charger.LocationId equals locations.Id
-                                                         join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
-                                                         on locations.Id equals userMap.LocationId
+                                                         join locations in location.Count > 0 ? _dbContext.Locations.Where(x => location.Contains((int)(x.Id)) && locationList.Contains(x.Id)) : _dbContext.Locations.Where(x => locationList.Contains(x.Id)) on charger.LocationId equals locations.Id
                                                          select new ChargingSessionByLocationBO
                                                          {
                                                              Id = s.Id,

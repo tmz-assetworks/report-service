@@ -10,15 +10,16 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using ReportService.Infrastructure.Helper;
+using ReportService.Core.Repository.Base;
 
 namespace ReportService.Infrastructure.Repositories
 {
     public class ChargingSessionRepository : OcppRepository<ChargerSessionByLocationResponse>, IChargerSessionRepository
     {
-        TokenBase _tokenBase;
-        public ChargingSessionRepository(Infrastructure.DBContext.dbContext dbContext, TokenBase token) : base(dbContext, token)
+        private readonly ILocationRepository _locationRepository;
+        public ChargingSessionRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext, token)
         {
-            _tokenBase = token;
+            _locationRepository = locationRepository;
         }
         async Task<ChargingSessionByLocationForChartResponse> IChargerSessionRepository.GetChargerSession(List<int> locations, string duration, string ChargeBoxId)
         {
@@ -28,37 +29,16 @@ namespace ReportService.Infrastructure.Repositories
             try
             {
                 if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
-                    duration = "1";
-
-
-                string laveltype = "time";
-                TimeSpan interval = new TimeSpan(4, 0, 0);
-                if (duration == "7")
-                {
-                    duration = "6";
-                    interval = new TimeSpan(24, 0, 0);
-                    laveltype = "day";
-                }
-                else
-                if (duration == "30")
-                {
-                    duration = "28";
-                    interval = new TimeSpan(24 * 7, 0, 0);
-                    laveltype = "date";
-                }
-                else
-                if (duration == "90")
-                {
-                    interval = new TimeSpan(24, 0, 0);
-                    laveltype = "month";
-                }
+                    duration = "1";               
+                LevelIIntervalDuration Csobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
+                duration = Csobj.duration;
+                TimeSpan interval = Csobj.interval;
+                string laveltype = Csobj.laveltype;
+                List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
                 List<ChargingSessionByLocationBO> res = (from s in ChargeBoxId != "" ? _dbContext.ChargingSessions.ToList().Where(o => ChargeBoxId.Equals(o.DeviceId) && o.DeviceId != null) : _dbContext.ChargingSessions.ToList()
                                                          where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now
                                                          join charger in _dbContext.Charger on s.ChargerId equals charger.Id
-                                                         join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)(x.Id))) : _dbContext.Locations on charger.LocationId equals location.Id
-                                                         join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
-                                                         on location.Id equals userMap.LocationId
-
+                                                         join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)(x.Id)) && locationList.Contains(x.Id)) : _dbContext.Locations.Where(x => locationList.Contains(x.Id)) on charger.LocationId equals location.Id
                                                          select new ChargingSessionByLocationBO
                                                          {
                                                              Id = s.Id,

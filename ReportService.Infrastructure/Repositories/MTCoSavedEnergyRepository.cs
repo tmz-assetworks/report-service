@@ -14,6 +14,7 @@ using ReportService.Core.Entities;
 using Microsoft.Extensions.Configuration;
 using static ReportService.Infrastructure.EnumData.ColorsEnum;
 using ReportService.Infrastructure.Helper;
+using ReportService.Infrastructure.Models;
 
 namespace ReportService.Infrastructure.Repositories
 {
@@ -23,14 +24,14 @@ namespace ReportService.Infrastructure.Repositories
         private readonly double gasolineInKiloWatt = 0;
         private readonly double lbsofCO2emitted = 0;
         private readonly IConfiguration _configuration;
-        TokenBase _tokenBase;
-        public MTCoSavedEnergyRepository(DBContext.dbContext dbContext, IConfiguration configuration, TokenBase token) : base(dbContext, token)
+        private readonly ILocationRepository _locationRepository;
+        public MTCoSavedEnergyRepository(DBContext.dbContext dbContext, ILocationRepository locationRepository, IConfiguration configuration, TokenBase token) : base(dbContext, token)
         {
             this._configuration = configuration;
             gasolineInKiloWatt = (double)Convert.ToDouble(this._configuration.GetSection("GasolineIoKiloWatt").GetSection("GallongasolineKiloWatt").Value);
             lbsofCO2emitted = (double)Convert.ToDouble(this._configuration.GetSection("GasolineIoKiloWatt").GetSection("lbsofCO2emitted").Value);
             perkwtRate = (double)Convert.ToDouble(this._configuration.GetSection("EneryRatePerKg").GetSection("perkwtRate").Value);
-            _tokenBase = token;
+            _locationRepository = locationRepository;
         }
 
         public async Task<List<MTCo2SavedEnergy>> GetMTCo2SavedEnergy(string duration, List<int> locations, string operatorId)
@@ -38,38 +39,19 @@ namespace ReportService.Infrastructure.Repositories
             DispenserByLocationIdResponse dispenserByLocationIdResponse = new DispenserByLocationIdResponse();
             if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
                 duration = "1";
-
-
             List<MTCo2SavedEnergy> mTCo2SavedEnergyData = new List<MTCo2SavedEnergy>();
-            TimeSpan interval = new TimeSpan(4, 0, 0);
-            string laveltype = "time";
-            if (duration == "7")
-            {
-                duration = "6";
-                interval = new TimeSpan(24, 0, 0);
-                laveltype = "day";
-            }
-            else
-            if (duration == "30")
-            {
-                duration = "28";
-                interval = new TimeSpan(24 * 7, 0, 0);
-                laveltype = "date";
-            }
-            else
-            if (duration == "90")
-            {
-                interval = new TimeSpan(24, 0, 0);
-                laveltype = "month";
-            }
+            
+            LevelIIntervalDuration Mtobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
+            duration = Mtobj.duration;
+            TimeSpan interval = Mtobj.interval;
+            string laveltype = Mtobj.laveltype;
+            List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
             mTCo2SavedEnergyData = (
                                     from s in  _dbContext.ChargingSessions.ToList()
                                     where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now
                                     join charger in _dbContext.Charger on s.ChargerId equals charger.Id
-                                    join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)x.Id)) : _dbContext.Locations on charger.LocationId equals location.Id
-                                    join userMap in _dbContext.OperatorUserMapper.Where(x => x.UserId == (_dbContext.Users.Where(z => z.ObjectId.Equals(_tokenBase.getObjectId())).FirstOrDefault().Id))
-                                    on location.Id equals userMap.LocationId
-
+                                    join location in locations.Count > 0 ? _dbContext.Locations.Where(x => locations.Contains((int)(x.Id)) && locationList.Contains(x.Id)) : _dbContext.Locations.Where(x => locationList.Contains(x.Id)) on charger.LocationId equals location.Id
+                                    
                                     select new MTCo2SavedEnergy
                                     {
 
