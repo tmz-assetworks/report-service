@@ -10,5 +10,6 @@ namespace ReportService.Core.Repository.Base
     public interface ILocationRepository
     {
         Task<List<long>> GetAllLocationIdByObjectId();
+        Task<LevelIIntervalDuration> GetAllLevelIIntervalDuration(string duration);
     }
 }

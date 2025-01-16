@@ -332,4 +332,12 @@ namespace ReportService.Core.Response
 
       
     }
+
+    public class LevelIIntervalDuration
+    {
+        public string? laveltype { get; set; }
+        public string? duration { get; set; }
+        public TimeSpan interval { get; set; }
+
+    }
 }

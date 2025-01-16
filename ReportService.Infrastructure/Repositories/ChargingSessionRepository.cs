@@ -29,30 +29,11 @@ namespace ReportService.Infrastructure.Repositories
             try
             {
                 if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
-                    duration = "1";
-
-
-                string laveltype = "time";
-                TimeSpan interval = new TimeSpan(4, 0, 0);
-                if (duration == "7")
-                {
-                    duration = "6";
-                    interval = new TimeSpan(24, 0, 0);
-                    laveltype = "day";
-                }
-                else
-                if (duration == "30")
-                {
-                    duration = "28";
-                    interval = new TimeSpan(24 * 7, 0, 0);
-                    laveltype = "date";
-                }
-                else
-                if (duration == "90")
-                {
-                    interval = new TimeSpan(24, 0, 0);
-                    laveltype = "month";
-                }
+                    duration = "1";               
+                LevelIIntervalDuration Csobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
+                duration = Csobj.duration;
+                TimeSpan interval = Csobj.interval;
+                string laveltype = Csobj.laveltype;
                 List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
                 List<ChargingSessionByLocationBO> res = (from s in ChargeBoxId != "" ? _dbContext.ChargingSessions.ToList().Where(o => ChargeBoxId.Equals(o.DeviceId) && o.DeviceId != null) : _dbContext.ChargingSessions.ToList()
                                                          where s.StartTime >= DateTime.Now.AddDays(-Convert.ToInt32(duration)) && s.StartTime <= DateTime.Now

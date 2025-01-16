@@ -39,30 +39,12 @@ namespace ReportService.Infrastructure.Repositories
             DispenserByLocationIdResponse dispenserByLocationIdResponse = new DispenserByLocationIdResponse();
             if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
                 duration = "1";
-
-
             List<MTCo2SavedEnergy> mTCo2SavedEnergyData = new List<MTCo2SavedEnergy>();
-            TimeSpan interval = new TimeSpan(4, 0, 0);
-            string laveltype = "time";
-            if (duration == "7")
-            {
-                duration = "6";
-                interval = new TimeSpan(24, 0, 0);
-                laveltype = "day";
-            }
-            else
-            if (duration == "30")
-            {
-                duration = "28";
-                interval = new TimeSpan(24 * 7, 0, 0);
-                laveltype = "date";
-            }
-            else
-            if (duration == "90")
-            {
-                interval = new TimeSpan(24, 0, 0);
-                laveltype = "month";
-            }
+            
+            LevelIIntervalDuration Mtobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
+            duration = Mtobj.duration;
+            TimeSpan interval = Mtobj.interval;
+            string laveltype = Mtobj.laveltype;
             List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
             mTCo2SavedEnergyData = (
                                     from s in  _dbContext.ChargingSessions.ToList()
