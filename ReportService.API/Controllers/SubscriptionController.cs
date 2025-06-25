@@ -55,7 +55,6 @@ namespace ReportService.API.Controllers
 
         [HttpPost("Transaction")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-
         public async Task<TransationResponse> GetTransationReport([FromBody] TransationRequest transationRequest)
         {
             TransationResponse transationResponse = new TransationResponse();
@@ -63,6 +62,26 @@ namespace ReportService.API.Controllers
             {
                 _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
                 var result = await _mediator.Send(new GetAllTransationQuery(transationRequest));
+                return result;
+            }
+            catch (Exception ex)
+            {
+                transationResponse.StatusCode = (int)HttpStatusCode.BadRequest;
+                transationResponse.StatusMessage = RespnoseMessage.Record_not_found;
+                transationResponse.data = null;
+            }
+            return transationResponse;
+        }
+
+        [HttpPost("CostTransaction")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<TransationResponse> GetCostReport([FromBody] TransationRequest request)
+        {
+            TransationResponse transationResponse = new TransationResponse();
+            try
+            {
+                _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
+                var result = await _mediator.Send(new GetCostQuery(request));
                 return result;
             }
             catch (Exception ex)

@@ -118,6 +118,141 @@ namespace ReportService.Infrastructure.Repositories
              return Task.FromResult(transationReponse);
         }
 
+        Task<TransationResponse> ITransationRepository.GetCostData(TransationRequest transationRequest)
+        {
+            var response = new TransationResponse();
+
+            if (string.IsNullOrEmpty(transationRequest.OperatorId))
+            {
+                response.StatusMessage = "record not found";
+                response.StatusCode = (int)HttpStatusCode.OK;
+                return Task.FromResult(response);
+            }
+
+            try
+            {
+                DateTime cutoffDate;
+                switch (transationRequest.Duration)
+                {
+                    case "90": // last 3 months
+                        cutoffDate = DateTime.Now.AddMonths(-3);
+                        break;
+
+                    case "30": // current month
+                        cutoffDate = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+                        break;
+
+                    case "7": // last 7 days
+                        cutoffDate = DateTime.Now.AddDays(-7);
+                        break;
+
+                    case "1": // last 24 hours
+                        cutoffDate = DateTime.Now.AddHours(-24);
+                        break;
+
+                    default:
+                        throw new ArgumentException("Invalid duration. Use 'month', '7', or '24'.");
+                }
+
+                var role = _tokenBase.getRole().ToLower();
+                var monthlyTransactions = role == "admin"
+                    ? GetAdminMonthlyTransactions(cutoffDate, transationRequest)
+                    : GetOperatorMonthlyTransactions(transationRequest, cutoffDate);
+
+                if (monthlyTransactions.Any())
+                {
+                    response.data = new List<AllTransation>
+                    {
+                            new AllTransation { monthlydata = monthlyTransactions }
+                    };
+                    response.StatusMessage = "record found";
+                }
+                else
+                {
+                    // Optional: Provide empty default data if no records found
+                    var defaultMonthly = new List<MonthlyTransation>
+                    {
+                        new MonthlyTransation { MonthYear = DateTime.Now.ToString("MMMM yyyy"), MontlyPrice = 0.00f, svalue = "0" }
+                    };
+
+                    response.data = new List<AllTransation>
+                    {
+                        new AllTransation { monthlydata = defaultMonthly }
+                    };
+                    response.StatusMessage = "record not found";
+                }
+
+                response.StatusCode = (int)HttpStatusCode.OK;
+            }
+            catch (Exception)
+            {
+                response.StatusMessage = "Please check request";
+                response.StatusCode = (int)HttpStatusCode.BadRequest;
+                response.data = null;
+            }
+
+            return Task.FromResult(response);
+        }
+
+        private List<MonthlyTransation> GetAdminMonthlyTransactions(DateTime cutoffDate, TransationRequest transationRequest)
+        {
+            var query = _dbContext.Locations.AsQueryable();
+
+            // Handle location ID filtering
+            if (transationRequest.locationId != null && transationRequest.locationId.Any())
+            {
+                query = query.Where(loc => transationRequest.locationId.Contains((int)loc.Id));
+            }
+
+            // Perform database-side join and grouping
+            var groupedData = query
+                .Join(_dbContext.PaymentTransaction,
+                      location => location.Id,
+                      transaction => transaction.LocationId,
+                      (location, transaction) => new { location, transaction })
+                .Where(x => x.transaction.CreatedOn >= cutoffDate)
+                .GroupBy(x => new
+                {
+                    x.transaction.CreatedOn.Year,
+                    x.transaction.CreatedOn.Month
+                })
+                .Select(g => new
+                {
+                    Total = g.Sum(x => x.transaction.TotalAmount),
+                    Year = g.Key.Year,
+                    Month = g.Key.Month,
+                    MinDate = g.Min(x => x.transaction.CreatedOn)
+                })
+                .ToList() // fetch data into memory
+                .Select(g => new MonthlyTransation
+                {
+                    MontlyPrice = (float)g.Total,
+                    MonthYear = g.MinDate.ToString("MMM") + " " + g.Year.ToString(),
+                    svalue = g.MinDate.ToString("yyyyMM")
+                })
+                .OrderBy(t => t.svalue)
+                .ToList();
+
+            return groupedData;
+        }
+
+        private List<MonthlyTransation> GetOperatorMonthlyTransactions(TransationRequest transationRequest, DateTime cutoffDate)
+        {
+            return _dbContext.Users.ToList().Where(x => x.ObjectId == transationRequest.OperatorId).Join(_dbContext.OperatorUserMapper, u => u.Id, op => op.UserId, (u, op) => new { u, op }).Join(_dbContext.PaymentTransaction, opp => opp.op.LocationId, py => py.LocationId, (opp, py) => new { opp, py }).Where(x => x.py.CreatedOn >= cutoffDate).GroupBy(y =>
+                                            new
+                                            {
+                                                y.py.CreatedOn.Month,
+                                                y.py.CreatedOn.Year
+                                            }).Select(n => new MonthlyTransation()
+                                            {
+                                                MontlyPrice = (float)n.Sum(x => x.py.TotalAmount),
+                                                MonthYear = n.Min(r => r.py.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
+                                                svalue = n.Min(r => r.py.CreatedOn.ToString("yyyyMM"))
+                                            }).OrderBy(t => t.svalue).ToList();
+
+        }
+
+
         async Task<List<GetTransaction>> GetAllTransactionOld(AllTransactionRequest transactionRequest)
         {
             List<GetTransaction> result= new List<GetTransaction>();
