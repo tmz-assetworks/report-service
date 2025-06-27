@@ -4,10 +4,12 @@ using ReportService.Core.PagingHelper;
 using ReportService.Core.Repository;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
+using ReportService.Helper;
 using ReportService.Infrastructure.DBContext;
 using ReportService.Infrastructure.Helper;
 using ReportService.Infrastructure.Repositories.Repository;
 using System.Net;
+using System.Reflection.Metadata;
 
 namespace ReportService.Infrastructure.Repositories
 {
@@ -41,8 +43,8 @@ namespace ReportService.Infrastructure.Repositories
                                                }).Select(n => new MonthlyTransation()
                                                {
                                                    MontlyPrice = (float)n.Sum(x => x.aypy.TotalAmount),
-                                                   MonthYear = n.Min(r => r.aypy.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
-                                                   svalue = n.Min(r => r.aypy.CreatedOn.ToString("yyyyMM"))
+                                                   MonthYear = n.Min(r => r.aypy.CreatedOn.ToString(APIConstant.DateFormat1)) + ' ' + n.Key.Year.ToString(),
+                                                   svalue = n.Min(r => r.aypy.CreatedOn.ToString(APIConstant.DateFormat))
                                                }).OrderBy(t => t.svalue).ToList();
 
 
@@ -66,8 +68,8 @@ namespace ReportService.Infrastructure.Repositories
                                                    }).Select(n => new MonthlyTransation()
                                                    {
                                                        MontlyPrice = (float)n.Sum(x => x.py.TotalAmount),
-                                                       MonthYear = n.Min(r => r.py.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
-                                                       svalue = n.Min(r => r.py.CreatedOn.ToString("yyyyMM"))
+                                                       MonthYear = n.Min(r => r.py.CreatedOn.ToString(APIConstant.DateFormat1)) + ' ' + n.Key.Year.ToString(),
+                                                       svalue = n.Min(r => r.py.CreatedOn.ToString(APIConstant.DateFormat))
                                                    }).OrderBy(t => t.svalue).ToList();
 
 
@@ -91,31 +93,32 @@ namespace ReportService.Infrastructure.Repositories
                        };
                     if (monthlies.Count > 0 || Yearlyes.Count > 0)
                     {
-                        transationReponse.StatusMessage = "record  found";
+                        transationReponse.StatusMessage = APIConstant.RecordFound;
                         transationReponse.StatusCode = (int)HttpStatusCode.OK;
                     }
                     else
                     {
-                        transationReponse.StatusMessage = "record not found";
+                        transationReponse.StatusMessage = APIConstant.RecordNotFound;
                         transationReponse.StatusCode = (int)HttpStatusCode.OK;
-                        transationReponse.data = null;
+                        transationReponse.data = new List<AllTransation>();
                     }
                 }
                 else
                 {
-                    transationReponse.StatusMessage = "record not found";
+                    transationReponse.StatusMessage = APIConstant.RecordNotFound;
                     transationReponse.StatusCode = (int)HttpStatusCode.OK;
-                    transationReponse.data = null;
+                    transationReponse.data = new List<AllTransation>();
                 }
             }
             catch (Exception ex)
             {
-                transationReponse.StatusMessage = "Please check request";
+                transationReponse.StatusMessage = APIConstant.RequestStatus;
                 transationReponse.StatusCode = (int)HttpStatusCode.BadRequest;
-                transationReponse.data = null;
+                transationReponse.data = new List<AllTransation>();
 
             }
-             return Task.FromResult(transationReponse);
+            return Task.FromResult(transationReponse);
+
         }
 
         Task<TransationResponse> ITransationRepository.GetCostData(TransationRequest transationRequest)
@@ -124,30 +127,30 @@ namespace ReportService.Infrastructure.Repositories
 
             if (string.IsNullOrEmpty(transationRequest.OperatorId))
             {
-                response.StatusMessage = "record not found";
+                response.StatusMessage = APIConstant.RecordNotFound;
                 response.StatusCode = (int)HttpStatusCode.OK;
                 return Task.FromResult(response);
             }
-
             try
             {
                 DateTime cutoffDate;
+                DateTime now = DateTime.UtcNow;
                 switch (transationRequest.Duration)
                 {
                     case "90": // last 3 months
-                        cutoffDate = DateTime.Now.AddMonths(-3);
+                        cutoffDate = now.AddMonths(-3);
                         break;
 
                     case "30": // current month
-                        cutoffDate = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+                        cutoffDate = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
                         break;
 
                     case "7": // last 7 days
-                        cutoffDate = DateTime.Now.AddDays(-7);
+                        cutoffDate = now.AddDays(-7);
                         break;
 
                     case "1": // last 24 hours
-                        cutoffDate = DateTime.Now.AddHours(-24);
+                        cutoffDate = now.AddHours(-24);
                         break;
 
                     default:
@@ -159,36 +162,36 @@ namespace ReportService.Infrastructure.Repositories
                     ? GetAdminMonthlyTransactions(cutoffDate, transationRequest)
                     : GetOperatorMonthlyTransactions(transationRequest, cutoffDate);
 
-                if (monthlyTransactions.Any())
+                if (monthlyTransactions.Count>0)
                 {
                     response.data = new List<AllTransation>
                     {
                             new AllTransation { monthlydata = monthlyTransactions }
                     };
-                    response.StatusMessage = "record found";
+                    response.StatusMessage = APIConstant.RecordFound;
                 }
                 else
                 {
                     // Optional: Provide empty default data if no records found
                     var defaultMonthly = new List<MonthlyTransation>
                     {
-                        new MonthlyTransation { MonthYear = DateTime.Now.ToString("MMMM yyyy"), MontlyPrice = 0.00f, svalue = "0" }
+                        new MonthlyTransation { MonthYear = DateTime.Now.ToString(APIConstant.DateFormat2), MontlyPrice = 0.00f, svalue = "0" }
                     };
 
                     response.data = new List<AllTransation>
                     {
                         new AllTransation { monthlydata = defaultMonthly }
                     };
-                    response.StatusMessage = "record not found";
+                    response.StatusMessage = APIConstant.RecordNotFound;
                 }
 
                 response.StatusCode = (int)HttpStatusCode.OK;
             }
             catch (Exception)
             {
-                response.StatusMessage = "Please check request";
+                response.StatusMessage = APIConstant.RequestStatus;
                 response.StatusCode = (int)HttpStatusCode.BadRequest;
-                response.data = null;
+                response.data = new List<AllTransation>();
             }
 
             return Task.FromResult(response);
@@ -199,7 +202,7 @@ namespace ReportService.Infrastructure.Repositories
             var query = _dbContext.Locations.AsQueryable();
 
             // Handle location ID filtering
-            if (transationRequest.locationId != null && transationRequest.locationId.Any())
+            if (transationRequest.locationId != null && transationRequest.locationId.Count()>0)
             {
                 query = query.Where(loc => transationRequest.locationId.Contains((int)loc.Id));
             }
@@ -223,12 +226,12 @@ namespace ReportService.Infrastructure.Repositories
                     Month = g.Key.Month,
                     MinDate = g.Min(x => x.transaction.CreatedOn)
                 })
-                .ToList() // fetch data into memory
+                .AsEnumerable() // fetch data into memory
                 .Select(g => new MonthlyTransation
                 {
                     MontlyPrice = (float)g.Total,
-                    MonthYear = g.MinDate.ToString("MMM") + " " + g.Year.ToString(),
-                    svalue = g.MinDate.ToString("yyyyMM")
+                    MonthYear = g.MinDate.ToString(APIConstant.DateFormat1) + " " + g.Year.ToString(),
+                    svalue = g.MinDate.ToString(APIConstant.DateFormat)
                 })
                 .OrderBy(t => t.svalue)
                 .ToList();
@@ -236,20 +239,49 @@ namespace ReportService.Infrastructure.Repositories
             return groupedData;
         }
 
-        private List<MonthlyTransation> GetOperatorMonthlyTransactions(TransationRequest transationRequest, DateTime cutoffDate)
+        private List<MonthlyTransation> GetOperatorMonthlyTransactions(TransationRequest request, DateTime cutoffDate)
         {
-            return _dbContext.Users.ToList().Where(x => x.ObjectId == transationRequest.OperatorId).Join(_dbContext.OperatorUserMapper, u => u.Id, op => op.UserId, (u, op) => new { u, op }).Join(_dbContext.PaymentTransaction, opp => opp.op.LocationId, py => py.LocationId, (opp, py) => new { opp, py }).Where(x => x.py.CreatedOn >= cutoffDate).GroupBy(y =>
-                                            new
-                                            {
-                                                y.py.CreatedOn.Month,
-                                                y.py.CreatedOn.Year
-                                            }).Select(n => new MonthlyTransation()
-                                            {
-                                                MontlyPrice = (float)n.Sum(x => x.py.TotalAmount),
-                                                MonthYear = n.Min(r => r.py.CreatedOn.ToString("MMM")) + ' ' + n.Key.Year.ToString(),
-                                                svalue = n.Min(r => r.py.CreatedOn.ToString("yyyyMM"))
-                                            }).OrderBy(t => t.svalue).ToList();
+            var userTransactionsQuery = _dbContext.Users
+           .Where(x => x.ObjectId == request.OperatorId)
+           .Join(_dbContext.OperatorUserMapper,
+                 u => u.Id,
+                 op => op.UserId,
+                 (u, op) => new { u, op })
+           .Join(_dbContext.PaymentTransaction,
+                 opp => opp.op.LocationId,
+                 py => py.LocationId,
+                 (opp, py) => new { opp, py });
 
+            if (request.locationId != null && request.locationId.Count()>0)
+            {
+                userTransactionsQuery = userTransactionsQuery
+                    .Where(x => x.py.CreatedOn >= cutoffDate && request.locationId.Contains((int)x.py.LocationId));
+            }
+            else
+            {
+                userTransactionsQuery = userTransactionsQuery
+                    .Where(x => x.py.CreatedOn >= cutoffDate);
+            }
+
+            // Materialize the query into memory first
+            var userTransactions = userTransactionsQuery.AsEnumerable();
+
+            var monthlyResults = userTransactions
+                .GroupBy(y => new
+                {
+                    y.py.CreatedOn.Month,
+                    y.py.CreatedOn.Year
+                })
+                .Select(n => new MonthlyTransation
+                {
+                    MontlyPrice = (float)n.Sum(x => x.py.TotalAmount),
+                    MonthYear = n.Min(r => r.py.CreatedOn.ToString(APIConstant.DateFormat1)) + " " + n.Key.Year.ToString(),
+                    svalue = n.Min(r => r.py.CreatedOn.ToString(APIConstant.DateFormat))
+                })
+                .OrderBy(t => t.svalue)
+                .ToList();
+
+            return monthlyResults;
         }
 
 
