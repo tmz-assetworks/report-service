@@ -35,5 +35,12 @@ namespace ReportService.Helper
 
         public const string GetDispenserByChargeboxId = "Dispenser/getdispenserbychargeboxid?ChargeBoxId=";
 
+        public const string DateFormat = "yyyyMM";
+        public const string DateFormat1 = "MMM";
+        public const string DateFormat2 = "MMMM yyyy";
+        public const string RecordNotFound = "record not found";
+        public const string RecordFound = "record  found";
+        public const string RequestStatus = "Please check request";
+
     }
 }

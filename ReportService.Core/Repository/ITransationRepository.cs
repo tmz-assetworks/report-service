@@ -8,5 +8,6 @@ namespace ReportService.Core.Repository
     {
         Task<TransationResponse> GetTransation(TransationRequest transationRequest);
         Task<List<GetTransaction>> GetAllTransaction(AllTransactionRequest allTransactionRequest);
+        Task<TransationResponse> GetCostData(TransationRequest transationRequest);
     }
 }
