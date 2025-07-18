@@ -201,5 +201,71 @@ namespace ReportService.API.Controllers
                 return obj;
             }
         }
+
+        [HttpPost("GetAvialableChargerCountMonthWise")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<AvialableChargerResponse>> GetAvialableChargerCountMonthWise([FromBody] AvialableChargerRequest chargerAvialableRequest)
+        {
+            AvialableChargerResponse obj = new AvialableChargerResponse();
+            try
+            {
+                _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
+
+                obj = await _mediator.Send(new GetAvialableChargerQuery(chargerAvialableRequest.LastDurationMonth));
+                if (obj.data.Count > 0)
+                {
+                    obj.StatusMessage = RespnoseMessage.Record_found;
+                    obj.StatusCode = 200;
+                }
+                else
+                {
+                    obj.StatusMessage = RespnoseMessage.Record_not_found;
+                    obj.StatusCode = 200;
+                }
+                return obj == null ? NotFound() : this.Ok(obj);
+            }
+            catch (Exception ex)
+            {
+                obj.StatusMessage = RespnoseMessage.Opeartion_Failed;
+                obj.StatusCode = 404;
+                obj.data = null;
+
+                Log.Information("error occurred :" + ex.Message);
+                return obj;
+            }
+        }
+
+        [HttpPost("GetPaymentReportMonthWise")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<PaymentReportResponse>> GetPaymentReportMonthWise([FromBody] PaymentReportRequest chargerAvialableRequest)
+        {
+            PaymentReportResponse obj = new PaymentReportResponse();
+            try
+            {
+                _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
+
+                obj = await _mediator.Send(new GetPaymentReportQuery(chargerAvialableRequest.LastDurationMonth));
+                if (obj.data.Count > 0)
+                {
+                    obj.StatusMessage = RespnoseMessage.Record_found;
+                    obj.StatusCode = 200;
+                }
+                else
+                {
+                    obj.StatusMessage = RespnoseMessage.Record_not_found;
+                    obj.StatusCode = 200;
+                }
+                return obj == null ? NotFound() : this.Ok(obj);
+            }
+            catch (Exception ex)
+            {
+                obj.StatusMessage = RespnoseMessage.Opeartion_Failed;
+                obj.StatusCode = 404;
+                obj.data = null;
+
+                Log.Information("error occurred :" + ex.Message);
+                return obj;
+            }
+        }
     }
 }

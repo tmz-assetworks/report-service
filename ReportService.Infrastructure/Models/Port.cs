@@ -11,10 +11,10 @@ namespace ReportService.Infrastructure.Models
     {
         public long Id { get; set; }
 
-
+        public virtual Charger Charger { get; set; }
         public int ChargerId { get; set; }
 
-        public int Connectorid { get; set; }
+        public int? ConnectorId { get; set; }
 
 
         public long ConnectorType { get; set; }

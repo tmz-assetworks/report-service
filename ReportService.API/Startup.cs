@@ -112,6 +112,10 @@ namespace ReportService.API
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetMilesAddedByLocationHandler).GetTypeInfo().Assembly));
             services.AddTransient<IMilesAddedByLocationQueryRepository, MilesAddedByLocationRepository>();
             services.AddTransient<ILocationRepository, LocationRepository>();
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetAvialableChargerHandler).GetTypeInfo().Assembly));
+            services.AddTransient<IAvialableChargerRepository, AvialableChargerRepository>();
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetPaymentReportHandler).GetTypeInfo().Assembly));
+            services.AddTransient<IPaymentReportRepository, PaymentReportRepository>();
             services.AddHealthChecks()
                 .AddCheck<ReportHealthCheck>("example_health_check");
 
