@@ -57,7 +57,7 @@ namespace ReportService.Core.Response
         public string? OperatorId { get; set; }
 
     }
-   
+
     public class LocationPerformingRequest
     {
         public List<int> LocationIds { get; set; }
@@ -230,7 +230,7 @@ namespace ReportService.Core.Response
 
 
     }
-    
+
     public class EventLogRequestBO
     {
         public long Id { get; set; }
@@ -272,8 +272,8 @@ namespace ReportService.Core.Response
 
 
     }
-    
-    
+
+
     public class ChargerInformationRequest
     {
         public string ChargeBoxId { get; set; }
@@ -309,9 +309,9 @@ namespace ReportService.Core.Response
     {
 
         public long Counts { get; set; }
-       
+
         public string? value { get; set; }
-      
+
     }
     public class UpcomingSessionBOForChartResponse
     {
@@ -326,11 +326,11 @@ namespace ReportService.Core.Response
     public class UpcomingSessionChartBO
     {
 
-      
+
         public string? value { get; set; }
         public string? Count { get; set; }
 
-      
+
     }
 
     public class LevelIIntervalDuration
@@ -340,4 +340,52 @@ namespace ReportService.Core.Response
         public TimeSpan interval { get; set; }
 
     }
+    public class AvialableChargerRequest
+    {
+        public int? LastDurationMonth { get; set; }
+
+    }
+    public class AvialableChargerResponse
+    {
+        public AvialableChargerResponse()
+        {
+            data = new List<AvialableChargerByMonth>();
+        }
+        public int StatusCode { get; set; }
+        public string StatusMessage { get; set; }
+        public List<AvialableChargerByMonth> data { get; set; }
+
+    }
+    public class AvialableChargerByMonth
+    {
+        public string? ChargerType { get; set; }
+        public string? Month { get; set; }
+        public int? AvialableChargerCount { get; set; }
+        
+    }
+
+    public class PaymentReportRequest
+    {
+        public int? LastDurationMonth { get; set; }
+
+    }
+    public class PaymentReportResponse
+    {
+        public PaymentReportResponse()
+        {
+            data = new List<PaymentReportByMonth>();
+        }
+        public int StatusCode { get; set; }
+        public string StatusMessage { get; set; }
+        public List<PaymentReportByMonth> data { get; set; }
+
+    }
+    public class PaymentReportByMonth
+    {
+        public string? ChargerType { get; set; }
+        public string? Month { get; set; }
+        public string? TotalCollection { get; set; }
+
+    }
+    
 }
