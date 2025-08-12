@@ -383,7 +383,9 @@ namespace ReportService.Core.Response
     public class PaymentReportByMonth
     {
         public string? ChargerType { get; set; }
-        public string? Month { get; set; }
+        public string? Month { get; set; }        
+        public int? AvailableCount { get; set; }
+        public double Price { get; set; }
         public string? TotalCollection { get; set; }
 
     }
