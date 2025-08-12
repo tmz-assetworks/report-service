@@ -52,7 +52,8 @@ namespace ReportService.Infrastructure.DBContext
         public virtual DbSet<ChargerType> ChargerType { get; set; }
         public virtual DbSet<VehicleRFID> VehicleRFID { get; set; }
 		public virtual DbSet<Vehicle> Vehicle { get; set; }
-		protected override void OnModelCreating(ModelBuilder modelBuilder)
+        public DbSet<ClientBillingConfiguration> ClientBillingConfiguration { get; set; }
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<ChargingSession>(entity =>
             {

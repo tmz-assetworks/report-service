@@ -6,6 +6,7 @@ using ReportService.Infrastructure.Repositories.Repository;
 using Serilog;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -22,123 +23,110 @@ namespace ReportService.Infrastructure.Repositories
             PaymentReportResponse obj = new PaymentReportResponse();
             try
             {
-                var lastNMonths = 0;
-                if (lastDurationMonth != null)
+                List<DateTime> monthList;
+                if (lastDurationMonth == null || lastDurationMonth == 0)
                 {
-                    lastNMonths = (int)lastDurationMonth;
-                }
-                DateTime startDate;
-                DateTime endDate;
-                var today = DateTime.Today;
-                List<DateTime> monthRange;
+                    // Get earliest charger created date
+                    var earliestDate = await _dbContext.Charger
+                        .MinAsync(c => (DateTime?)c.CreatedOn) ?? DateTime.Today;
 
-                if (lastNMonths > 0)
-                {
-                    // Case: lastDurationMonth > 0 → last N months
-                    startDate = new DateTime(today.Year, today.Month, 1).AddMonths(-lastNMonths + 1);
-                    endDate = new DateTime(today.Year, today.Month, 1);
+                    var startMonth = new DateTime(earliestDate.Year, earliestDate.Month, 1);
+                    var endMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
 
-                    monthRange = Enumerable.Range(0, lastNMonths)
-                        .Select(i => startDate.AddMonths(i))
+                    monthList = Enumerable.Range(0, ((endMonth.Year - startMonth.Year) * 12) + (endMonth.Month - startMonth.Month) + 1)
+                        .Select(offset => startMonth.AddMonths(offset))
                         .ToList();
                 }
                 else
                 {
-                    // Case: lastDurationMonth is 0 or null → full report
-                    var firstCreatedOn = await _dbContext.PaymentTransaction
-                        .MinAsync(pt => (DateTime?)pt.CreatedOn) ?? today;
-
-                    startDate = new DateTime(firstCreatedOn.Year, firstCreatedOn.Month, 1);
-                    endDate = new DateTime(today.Year, today.Month, 1);
-
-                    int totalMonths = ((endDate.Year - startDate.Year) * 12) + (endDate.Month - startDate.Month) + 1;
-
-                    monthRange = Enumerable.Range(0, totalMonths)
-                        .Select(i => startDate.AddMonths(i))
+                    monthList = Enumerable.Range(0, (int)lastDurationMonth)
+                        .Select(offset => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-offset))
+                        .OrderBy(m => m)
                         .ToList();
                 }
 
-                // 2. Get all unique charger type names
-                var allChargerTypes = await _dbContext.ChargerType
-                    .Select(ct => ct.ChargerTypeName)
-                    .Distinct()
-                    .ToListAsync();
-
-                // 3. Join and deduplicate payment transactions
-                var monthlyPayments = (
-                    from pt in _dbContext.PaymentTransaction
-                    join cs in _dbContext.ChargingSessions on pt.ChargingSessionId equals cs.Id
-                    where pt.CreatedOn >= startDate && pt.CreatedOn < endDate
-                    group new { pt, cs } by new
-                    {
-                        Month = new DateTime(pt.CreatedOn.Year, pt.CreatedOn.Month, 1),
-                        pt.ChargingSessionId,
-                        cs.ChargerId,
-                        cs.ConnectorId
-                    } into g
-                    select new
-                    {
-                        g.Key.Month,
-                        g.Key.ChargerId,
-                        g.Key.ConnectorId,
-                        TotalAmount = g.Max(x => x.pt.TotalAmount)
-                    }
-                ).ToList();
-
-                // 4. Join with port and charger type
-                var paymentsWithType = (
-                    from mp in monthlyPayments
-                    join port in _dbContext.Port on new { mp.ChargerId, mp.ConnectorId } equals new { port.ChargerId, port.ConnectorId }
-                    join ct in _dbContext.ChargerType on port.ChargerTypeId equals ct.Id
-                    select new
-                    {
-                        mp.Month,
-                        ct.ChargerTypeName,
-                        mp.TotalAmount
-                    }
-                ).ToList();
-
-                // 5. Group by month and charger type
-                var monthlyTotals = paymentsWithType
-                    .GroupBy(x => new { x.Month, x.ChargerTypeName })
-                    .Select(g => new
-                    {
-                        g.Key.Month,
-                        g.Key.ChargerTypeName,
-                        TotalCollection = g.Sum(x => x.TotalAmount)
-                    })
+                // 2. Get charger types
+                var chargerTypes = _dbContext.ChargerType
+                    .Select(ct => new { ct.Id, ct.ChargerTypeName })
                     .ToList();
 
-                // 6. Final cross-join for all months × charger types
-                var finalResult = (
-                    from month in monthRange
-                    from chargerType in allChargerTypes
-                    join mt in monthlyTotals on new { Month = month, ChargerTypeName = chargerType }
-                        equals new { mt.Month, mt.ChargerTypeName } into gj
-                    from result in gj.DefaultIfEmpty()
-                    orderby month, chargerType
-                    select new PaymentReportByMonth
+                // 3. Create month × charger type matrix
+                var monthTypePairs = (from m in monthList
+                                      from t in chargerTypes
+                                      select new { Month = m, ChargerTypeId = t.Id, ChargerTypeName = t.ChargerTypeName })
+                                     .ToList();
+
+                // 4. Get chargers with CreatedOn & DeactivationDate
+
+                var chargers = await _dbContext.Port
+                    .Include(p => p.Charger)
+                    .Select(p => new
                     {
-                        Month = month.ToString("yyyy-MM"),
-                        ChargerType = chargerType,
-                        TotalCollection = result?.TotalCollection.ToString() ?? "0"
-                    }
-                ).ToList();
+                        p.ChargerId,
+                        p.ChargerTypeId,
+                        p.Charger.CreatedOn,
+                        p.Charger.DeactivationDate
+                    })
+                    .ToListAsync();
+
+                // 5. Calculate available chargers per month & type
+                var availability = (from pair in monthTypePairs
+                                    let startDate = pair.Month
+                                    let endDate = startDate.AddMonths(1).AddDays(-1)
+                                    let availableCount = chargers
+                                        .Where(c =>
+                                            c.ChargerTypeId == pair.ChargerTypeId &&
+                                            c.CreatedOn <= endDate &&
+                                            (c.DeactivationDate == null || c.DeactivationDate >= startDate))
+                                        .Select(p => p.ChargerId)
+                                        .Distinct()
+                                        .Count()
+                                    select new
+                                    {
+                                        pair.Month,
+                                        pair.ChargerTypeId,
+                                        pair.ChargerTypeName,
+                                        AvailableCount = availableCount
+                                    })
+                                   .ToList();
+
+                // 6. Get billing configuration (Price) — only active ones
+                var billingData = _dbContext.ClientBillingConfiguration
+                    .Where(b => b.IsActive)
+                    .Select(b => new { b.ChargerTypeId, b.Price })
+                    .ToList();
+
+                // 7. Combine availability with billing prices (default 0.0 if no match)
+                var finalResult = (from a in availability
+                              join b in billingData
+                                  on a.ChargerTypeId equals b.ChargerTypeId into gj
+                              from bd in gj.DefaultIfEmpty()
+                              select new PaymentReportByMonth
+                              {
+                                  Month = a.Month.ToString("yyyy-MM"),
+                                  ChargerType = a.ChargerTypeName,
+                                  AvailableCount = a.AvailableCount,
+                                  Price = bd?.Price ?? 0.0,
+                                  TotalCollection = Math.Round(a.AvailableCount * (bd?.Price ?? 0), 3).ToString()
+                              })
+                             .OrderBy(r => r.Month)
+                             .ThenBy(r => r.ChargerType)
+                             .ToList();
                 if (finalResult.Count > 0)
                     obj.StatusMessage = "Record Found";
                 else
                     obj.StatusMessage = "Record not Found";
                 obj.StatusCode = 200;
                 obj.data = finalResult;
-
             }
             catch (Exception ex)
             {
-                Log.Fatal(ex, "Host terminated unexpected !");
+                Log.Fatal(ex, "Error generating payment report");
+                obj.StatusCode = 500;
                 obj.StatusMessage = "Operation failed!";
-                obj.StatusCode = 404;
                 obj.data = null;
             }
+
             return obj;
         }
     }
