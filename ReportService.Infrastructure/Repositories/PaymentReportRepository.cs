@@ -91,27 +91,44 @@ namespace ReportService.Infrastructure.Repositories
                                    .ToList();
 
                 // 6. Get billing configuration (Price) — only active ones
-                var billingData = _dbContext.ClientBillingConfiguration
-                    .Where(b => b.IsActive)
-                    .Select(b => new { b.ChargerTypeId, b.Price })
-                    .ToList();
+                var billingData = await _dbContext.ClientBillingConfiguration
+    .Where(b => b.IsActive)
+    .Select(b => new
+    {
+        b.ChargerTypeId,
+        b.Price,
+        b.StartMonth,
+        b.StartYear,
+        b.EndMonth,
+        b.EndYear
+    })
+    .ToListAsync();
 
-                // 7. Combine availability with billing prices (default 0.0 if no match)
+                // Group billing configs by charger type
+                var billingLookup = billingData
+                    .GroupBy(b => b.ChargerTypeId)
+                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                // 7. Combine availability with billing prices
                 var finalResult = (from a in availability
-                              join b in billingData
-                                  on a.ChargerTypeId equals b.ChargerTypeId into gj
-                              from bd in gj.DefaultIfEmpty()
-                              select new PaymentReportByMonth
-                              {
-                                  Month = a.Month.ToString("yyyy-MM"),
-                                  ChargerType = a.ChargerTypeName,
-                                  AvailableCount = a.AvailableCount,
-                                  Price = bd?.Price ?? 0.0,
-                                  TotalCollection = Math.Round(a.AvailableCount * (bd?.Price ?? 0), 3).ToString()
-                              })
-                             .OrderBy(r => r.Month)
-                             .ThenBy(r => r.ChargerType)
-                             .ToList();
+                                   let reportDate = new DateTime(a.Month.Year, a.Month.Month, 1)
+                                   let billing = billingLookup.ContainsKey(a.ChargerTypeId)
+                                       ? billingLookup[a.ChargerTypeId]
+                                           .FirstOrDefault(b =>
+                                               reportDate >= new DateTime((int)b.StartYear, (int)b.StartMonth, 1) &&
+                                               reportDate <= new DateTime((int)b.EndYear, (int)b.EndMonth, 1))
+                                       : null
+                                   select new PaymentReportByMonth
+                                   {
+                                       Month = a.Month.ToString("yyyy-MM"),
+                                       ChargerType = a.ChargerTypeName,
+                                       AvailableCount = a.AvailableCount,
+                                       Price = billing?.Price ?? 0.0,
+                                       TotalCollection = Math.Round(a.AvailableCount * (billing?.Price ?? 0.0), 3).ToString()
+                                   })
+                                  .OrderBy(r => r.Month)
+                                  .ThenBy(r => r.ChargerType)
+                                  .ToList();
                 if (finalResult.Count > 0)
                     obj.StatusMessage = "Record Found";
                 else

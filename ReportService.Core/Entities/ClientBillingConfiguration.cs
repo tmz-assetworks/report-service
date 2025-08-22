@@ -51,5 +51,17 @@ namespace ReportService.Core.Entities
 
         [DataMember(Name = "chargerTypeId", EmitDefaultValue = false)]
         public long? ChargerTypeId { get; set; }
+
+        [DataMember(Name = "startMonth", EmitDefaultValue = false)]
+        public int? StartMonth { get; set; }
+
+        [DataMember(Name = "startYear", EmitDefaultValue = false)]
+        public int? StartYear { get; set; }
+
+        [DataMember(Name = "endMonth", EmitDefaultValue = false)]
+        public int? EndMonth { get; set; }
+
+        [DataMember(Name = "endYear", EmitDefaultValue = false)]
+        public int? EndYear { get; set; }
     }
 }
