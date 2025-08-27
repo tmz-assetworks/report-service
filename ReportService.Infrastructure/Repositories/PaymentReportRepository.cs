@@ -118,13 +118,14 @@ namespace ReportService.Infrastructure.Repositories
                                                reportDate >= new DateTime((int)b.StartYear, (int)b.StartMonth, 1) &&
                                                reportDate <= new DateTime((int)b.EndYear, (int)b.EndMonth, 1))
                                        : null
+                                   let monthlyPrice = (billing?.Price ?? 0.0) / 12.0
                                    select new PaymentReportByMonth
                                    {
                                        Month = a.Month.ToString("yyyy-MM"),
                                        ChargerType = a.ChargerTypeName,
                                        AvailableCount = a.AvailableCount,
-                                       Price = billing?.Price ?? 0.0,
-                                       TotalCollection = Math.Round(a.AvailableCount * (billing?.Price ?? 0.0), 3).ToString()
+                                       AnnualCost = billing?.Price ?? 0.0,
+                                       TotalCollection = Math.Round(a.AvailableCount * monthlyPrice, 3).ToString()
                                    })
                                   .OrderBy(r => r.Month)
                                   .ThenBy(r => r.ChargerType)
