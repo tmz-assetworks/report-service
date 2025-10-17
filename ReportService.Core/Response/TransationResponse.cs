@@ -101,5 +101,6 @@ namespace ReportService.Core.Response
         public double? UnitCost { get; set; }
 		public string? AssetId { get; set; }
 		public string? Department { get; set; }
+        public string? ChargerAssetId { get; set; }
 	}
 }

@@ -452,6 +452,7 @@ namespace ReportService.Infrastructure.Repositories
                     result = (from l in _dbContext.Locations.Where(x => locationList.Contains(x.Id))
                               join p in _dbContext.PaymentTransaction on l.Id equals p.LocationId
                               join cs in _dbContext.ChargingSessions on p.ChargingSessionId equals cs.Id
+                              join ch in _dbContext.Charger on cs.ChargerId equals ch.Id
                               join vr in _dbContext.VehicleRFID on cs.RfId equals vr.Name
                               join v in _dbContext.Vehicle on vr.VehicleId equals v.Id
                               select new GetTransaction
@@ -477,6 +478,7 @@ namespace ReportService.Infrastructure.Repositories
                                   EndTime = cs.EndTime,
                                   AssetId = v.AssetId == null ? null : v.AssetId.ToString(),
                                   Department = v.Department == null ? null : v.Department.ToString(),
+                                  ChargerAssetId = ch.AssetId,
                               }).ToList<GetTransaction>();
                     result = result != null ? result.OrderByDescending(x => x.ModifiedOn).ToList() : result;
 
