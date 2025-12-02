@@ -34,6 +34,7 @@ namespace ReportService.Core.Entities.Charger
        
         public string? times { get; set; }
         public string? svalue { get; set; }
+        public int ? SessionLenghtInMinutes { get; set; }
       
     }
     public class ChargingSessionLenghtByLocationForChartResponse
