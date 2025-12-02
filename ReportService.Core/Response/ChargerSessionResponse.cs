@@ -201,6 +201,7 @@ namespace ReportService.Core.Response
         public string? svalue { get; set; }
         public string? times { get; set; }
         public double? SessionLenght { get; set; }
+        public double? SessionLenghtInMinutes { get; set; }
     }
 
     //public class ChargerStatusResponse

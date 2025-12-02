@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Nest;
 using ReportService.Core.Entities;
 using ReportService.Core.PagingHelper;
@@ -8,6 +9,7 @@ using ReportService.Helper;
 using ReportService.Infrastructure.DBContext;
 using ReportService.Infrastructure.Helper;
 using ReportService.Infrastructure.Repositories.Repository;
+using System.Linq;
 using System.Net;
 using System.Reflection.Metadata;
 
@@ -392,8 +394,9 @@ namespace ReportService.Infrastructure.Repositories
             return result;
         }
 
-		async Task<List<GetTransaction>> ITransationRepository.GetAllTransaction(AllTransactionRequest transactionRequest)
-		{
+#if false
+        async Task<List<GetTransaction>> ITransationRepository.GetAllTransaction1(AllTransactionRequest transactionRequest)
+        {
 			List<GetTransaction> result = new List<GetTransaction>();
 			AllTransactionResponse transactionrepo = new AllTransactionResponse();
 			try
@@ -508,5 +511,138 @@ namespace ReportService.Infrastructure.Repositories
 			}
 			return result;
 		}
-	}
+#endif
+
+        async Task<List<GetTransaction>> ITransationRepository.GetAllTransaction(AllTransactionRequest request)
+        {
+            List<GetTransaction> result = new List<GetTransaction>();
+
+            try
+            {
+                // 1. Fetch operator's allowed locations
+                List<long> baseLocations = await _locationRepository.GetAllLocationIdByObjectId();
+                List<long> allowedLocations = baseLocations;
+
+                // 2. Apply locationId filter (convert int -> long)
+                if (request.locationId != null && request.locationId.Count > 0)
+                {
+                    var validUserLoc = request.locationId
+                        .Where(x => x > 0)
+                        .Select(x => (long)x)
+                        .ToList();
+
+                    if (validUserLoc.Count > 0)
+                    {
+                        allowedLocations = baseLocations
+                            .Where(x => validUserLoc.Contains(x))
+                            .ToList();
+                    }
+                }
+
+                // 3. Date handling (supports date-only or full timestamp)
+                bool hasDate =
+                    !string.IsNullOrWhiteSpace(request.fromdate) &&
+                    !string.IsNullOrWhiteSpace(request.todate);
+
+                DateTime? fromUtc = null;
+                DateTime? toUtc = null;
+
+                if (hasDate)
+                {
+                    DateTime fromLocal = DateTime.Parse(request.fromdate);
+                    DateTime toLocal = DateTime.Parse(request.todate);
+
+                    if (request.fromdate.Length <= 10)
+                        fromLocal = fromLocal.Date;
+
+                    if (request.todate.Length <= 10)
+                        toLocal = toLocal.Date.AddDays(1).AddSeconds(-1);
+
+                    fromUtc = DateTime.SpecifyKind(fromLocal, DateTimeKind.Utc);
+                    toUtc = DateTime.SpecifyKind(toLocal, DateTimeKind.Utc);
+                }
+
+                // 4. Base query
+                var query =
+    from l in _dbContext.Locations
+    join p in _dbContext.PaymentTransaction on l.Id equals p.LocationId
+    join cs in _dbContext.ChargingSessions on p.ChargingSessionId equals cs.Id
+    join ch in _dbContext.Charger on cs.ChargerId equals ch.Id
+    join vr in _dbContext.VehicleRFID on cs.RfId equals vr.Name
+    join v in _dbContext.Vehicle on vr.VehicleId equals v.Id
+    where allowedLocations.Contains(l.Id)
+    select new { l, p, cs, v, ch };
+
+                // 2. Apply date filter (directly on PaymentTransaction.CreatedOn)
+                if (hasDate)
+                {
+                    query = query.Where(x => x.p.CreatedOn >= fromUtc && x.p.CreatedOn <= toUtc);
+                }
+
+
+                // 7. Select DTO
+                query = query.OrderByDescending(x => x.p.ModifiedOn);
+
+                // 5. Projection to DTO (no SpecifyKind inside EF query)
+                var finalQuery = query.Select(x => new GetTransaction
+                {
+                    Id = x.p.Id,
+                    TotalAmount = x.p.TotalAmount,
+                    Remark = x.p.Remark,
+                    CreatedOn = x.p.CreatedOn,
+                    ModifiedOn = x.p.ModifiedOn,
+                    LocationName = x.l.LocationName,
+                    VIN = x.p.VIN,
+                    RFID = x.p.RFID,
+                    Duration = "",
+                    UnitCost = _dbContext.PricePlan
+                                .Where(pp => pp.Id == x.p.PricePlanId)
+                                .Select(pp => pp.Price)
+                                .FirstOrDefault(),
+                    SalesTax = x.p.SalesTax,
+                    TransactionFee = x.p.TransactionFee,
+                    Tax = x.p.Tax,
+                    GracePeriod = x.p.GracePeriod,
+                    ConsumedEnergy = x.p.ConsumedEnergy,
+                    ConsumedTime = x.p.ConsumedTime,
+                    PaymentStatus = x.p.PaymentStatus,
+                    StartTime = x.cs.StartTime,
+                    EndTime = x.cs.EndTime,
+                    AssetId = x.v.AssetId == null ? null : x.v.AssetId.ToString(),
+                    Department = x.v.Department == null ? null : x.v.Department.ToString(),
+                    ChargerAssetId = x.ch.AssetId
+                });
+                result = await finalQuery.ToListAsync();
+
+                // 8. After fetch: set DateTimeKind and calculate duration
+                foreach (var s in result)
+                {
+                    if (s.CreatedOn.Kind == DateTimeKind.Unspecified)
+                        s.CreatedOn = DateTime.SpecifyKind(s.CreatedOn, DateTimeKind.Utc);
+
+                    if (s.ModifiedOn.Kind == DateTimeKind.Unspecified)
+                        s.ModifiedOn = DateTime.SpecifyKind(s.ModifiedOn, DateTimeKind.Utc);
+
+                    if (s.StartTime.HasValue && s.EndTime.HasValue)
+                    {
+                        var diff = s.EndTime.Value - s.StartTime.Value;
+                        s.Duration = string.Format("{0:00}:{1:00}:{2:00}",
+                            diff.Hours, diff.Minutes, diff.Seconds);
+                    }
+                }
+
+
+
+            }
+            catch (Exception ex)
+            {
+                // Log error here
+            }
+
+            return result;
+        }
+
+
+
+    }
 }
