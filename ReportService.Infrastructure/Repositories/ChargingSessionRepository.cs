@@ -29,7 +29,7 @@ namespace ReportService.Infrastructure.Repositories
             try
             {
                 if (string.IsNullOrEmpty(duration) || duration.ToLower() == "string")
-                    duration = "1";               
+                    duration = "1";
                 LevelIIntervalDuration Csobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
                 duration = Csobj.duration;
                 TimeSpan interval = Csobj.interval;
@@ -91,21 +91,20 @@ namespace ReportService.Infrastructure.Repositories
                 }
                 else
                 {
-                        finalon = res
-                    .GroupBy(x => new { x.times, x.ChargingStatus })
-                    .Select(y => new ChargingSessionByLocationChartBO()
-                    {
-                        ChargingStatus = y.Key.ChargingStatus,
-                        svalue = y.Max(f => f.svalue),
-                        times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
-                        Counts = y.ToList().Count,
-                        Color = Extensions.GetColorCodesByChargingSession(y.Key.ChargingStatus)
-                    }
-                    ).OrderBy(t => (t.svalue, t.ChargingStatus)).ToList<ChargingSessionByLocationChartBO>();
+                    finalon = res
+                   .GroupBy(x => new { x.times, x.ChargingStatus })
+                   .Select(y => new ChargingSessionByLocationChartBO()
+                   {
+                       ChargingStatus = y.Key.ChargingStatus,
+                       svalue = y.Max(f => f.svalue),
+                       times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
+                       Counts = y.ToList().Count,
+                       Color = Extensions.GetColorCodesByChargingSession(y.Key.ChargingStatus)
+                   }).OrderBy(t => Convert.ToInt32(t.svalue)).ThenBy(t => t.ChargingStatus).ToList();
                 }
-                
 
-                
+
+
 
                 if (finalon.Count > 0)
                     obj.StatusMessage = "Record Found";
@@ -125,7 +124,7 @@ namespace ReportService.Infrastructure.Repositories
         public List<ChargingSessionByLocationChartBO> getstatus(string duration)
         {
             List<ChargingSessionByLocationChartBO> chargingSessionByLocationBOs = new List<ChargingSessionByLocationChartBO>();
-        
+
             string laveltype = "time";
             TimeSpan interval = new TimeSpan(4, 0, 0);
             if (duration == "1")
@@ -153,7 +152,7 @@ namespace ReportService.Infrastructure.Repositories
             else
             if (duration == "28")
             {
-               
+
                 interval = new TimeSpan(24 * 7, 0, 0);
                 laveltype = "date";
 
@@ -175,7 +174,7 @@ namespace ReportService.Infrastructure.Repositories
 
             }
             return chargingSessionByLocationBOs;
-                                     
+
         }
 
     }

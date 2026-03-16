@@ -17,7 +17,7 @@ namespace ReportService.Infrastructure.Repositories
     public class ChargingSessionLenghtRepository : OcppRepository<ChargerSessionByLocationResponse>, IChargerSessionLenghtRepository
     {
         private readonly ILocationRepository _locationRepository;
-        public ChargingSessionLenghtRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, Helper.TokenBase token) : base(dbContext,token)
+        public ChargingSessionLenghtRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, Helper.TokenBase token) : base(dbContext, token)
         {
             _locationRepository = locationRepository;
         }
@@ -80,11 +80,11 @@ namespace ReportService.Infrastructure.Repositories
                     {
                         svalue = y.Max(f => f.svalue),
                         times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
-                        SessionLenght = Convert.ToInt32(y.Sum(t => t.SessionLenght)/1000),
+                        SessionLenght = Convert.ToInt32(y.Sum(t => t.SessionLenght) / 1000),
                         SessionLenghtInMinutes = Convert.ToInt32(y.Sum(t => t.SessionLenghtInMinutes ?? 0)),
 
                     }
-                    ).OrderBy(t => (t.svalue)).Where(e => e.SessionLenght > 0).ToList<ChargingSessionLenghtByLocationChartBO>();
+                    ).Where(e => e.SessionLenght > 0).OrderBy(t => Convert.ToInt32(t.svalue)).ToList();
                 }
 
                 if (finalon.Count > 0)
@@ -113,7 +113,7 @@ namespace ReportService.Infrastructure.Repositories
                 duration = "1";
                 interval = new TimeSpan(4, 0, 0);
                 chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = "04", SessionLenght = 0, SessionLenghtInMinutes = 0, svalue = "04" });
-               
+
 
             }
             if (duration == "6")
@@ -122,7 +122,7 @@ namespace ReportService.Infrastructure.Repositories
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "day";
 
-                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-1).ToString("dddd"), SessionLenght=0, SessionLenghtInMinutes = 0,  svalue = (new DateTime((DateTime.Now.AddDays(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-1).ToString("dddd"), SessionLenght = 0, SessionLenghtInMinutes = 0, svalue = (new DateTime((DateTime.Now.AddDays(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
                 chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-2).ToString("dddd"), SessionLenght = 0, SessionLenghtInMinutes = 0, svalue = (new DateTime((DateTime.Now.AddDays(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
                 chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-3).ToString("dddd"), SessionLenght = 0, SessionLenghtInMinutes = 0, svalue = (new DateTime((DateTime.Now.AddDays(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
                 chargingSessionByLocationBOs.Add(new ChargingSessionLenghtByLocationChartBO() { times = DateTime.Now.AddDays(-4).ToString("dddd"), SessionLenght = 0, SessionLenghtInMinutes = 0, svalue = (new DateTime((DateTime.Now.AddDays(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
