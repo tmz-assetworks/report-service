@@ -564,14 +564,14 @@ namespace ReportService.Infrastructure.Repositories
 
                 // 4. Base query
                 var query =
-    from l in _dbContext.Locations
-    join p in _dbContext.PaymentTransaction on l.Id equals p.LocationId
-    join cs in _dbContext.ChargingSessions on p.ChargingSessionId equals cs.Id
-    join ch in _dbContext.Charger on cs.ChargerId equals ch.Id
-    join vr in _dbContext.VehicleRFID on cs.RfId equals vr.Name
-    join v in _dbContext.Vehicle on vr.VehicleId equals v.Id
-    where allowedLocations.Contains(l.Id)
-    select new { l, p, cs, v, ch };
+                            from l in _dbContext.Locations
+                            join p in _dbContext.PaymentTransaction on l.Id equals p.LocationId
+                            join cs in _dbContext.ChargingSessions on p.ChargingSessionId equals cs.Id
+                            join ch in _dbContext.Charger on cs.ChargerId equals ch.Id
+                            join vr in _dbContext.VehicleRFID on cs.RfId equals vr.Name
+                            join v in _dbContext.Vehicle on vr.VehicleId equals v.Id
+                            where allowedLocations.Contains(l.Id)
+                            select new { l, p, cs, v, ch };
 
                 // 2. Apply date filter (directly on PaymentTransaction.CreatedOn)
                 if (hasDate)
@@ -610,7 +610,8 @@ namespace ReportService.Infrastructure.Repositories
                     EndTime = x.cs.EndTime,
                     AssetId = x.v.AssetId == null ? null : x.v.AssetId.ToString(),
                     Department = x.v.Department == null ? null : x.v.Department.ToString(),
-                    ChargerAssetId = x.ch.AssetId
+                    ChargerAssetId = x.ch.AssetId,
+                    ChargeBoxID =x.ch.ChargeBoxId
                 });
                 result = await finalQuery.ToListAsync();
 
