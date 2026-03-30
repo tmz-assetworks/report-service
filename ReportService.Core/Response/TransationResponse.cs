@@ -15,7 +15,7 @@ namespace ReportService.Core.Response
         }
         public int StatusCode { get; set; }
         public string StatusMessage { get; set; }
-        public List<AllTransation> data { get; set; }
+        public List<AllTransation>? data { get; set; }
     }
 
     public class TransationReportList
@@ -74,8 +74,8 @@ namespace ReportService.Core.Response
     {
         public int? StatusCode { get; set; }
         public string? StatusMessage { get; set; }
-        public List<GetTransaction> data { get; set; }
-        public PaginationResponse paginationResponse { get; set; }
+        public List<GetTransaction>? data { get; set; }
+        public PaginationResponse? paginationResponse { get; set; }
     }
     public partial class GetTransaction
     {

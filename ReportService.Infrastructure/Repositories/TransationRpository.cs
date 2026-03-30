@@ -1,7 +1,6 @@
+using Azure.Core;
 using Microsoft.EntityFrameworkCore;
-using Nest;
 using ReportService.Core.Entities;
-using ReportService.Core.PagingHelper;
 using ReportService.Core.Repository;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
@@ -9,15 +8,15 @@ using ReportService.Helper;
 using ReportService.Infrastructure.DBContext;
 using ReportService.Infrastructure.Helper;
 using ReportService.Infrastructure.Repositories.Repository;
-using System.Linq;
+using Serilog;
+using System.Globalization;
 using System.Net;
-using System.Reflection.Metadata;
 
 namespace ReportService.Infrastructure.Repositories
 {
     public class TransationRpository : OcppRepository<PaymentTransaction>, ITransationRepository
     {
-        TokenBase _tokenBase;
+        private readonly TokenBase _tokenBase;
         private readonly ILocationRepository _locationRepository;
         public TransationRpository(dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext, token)
         {
@@ -33,9 +32,9 @@ namespace ReportService.Infrastructure.Repositories
             {
                 if (!string.IsNullOrEmpty(transationRequest.OperatorId))
                 {
-                    List<YearlyTransation> Yearlyes = new List<YearlyTransation>();
-                    List<MonthlyTransation> monthlies = new List<MonthlyTransation>();
-                    if (_tokenBase.getRole().ToLower() == "admin")
+                    List<YearlyTransation> Yearlyes;
+                    List<MonthlyTransation> monthlies;
+                    if (string.Equals(_tokenBase.getRole(), "admin", StringComparison.OrdinalIgnoreCase))
                     {
                         monthlies = _dbContext.Locations.ToList().Join(_dbContext.PaymentTransaction, ayopp => ayopp.Id, aypy => aypy.LocationId, (ayopp, aypy) => new { ayopp, aypy }).GroupBy(y =>
                                                new
@@ -86,13 +85,11 @@ namespace ReportService.Infrastructure.Repositories
                                                    }).OrderBy(t => t.Year).ToList();
                     }
 
-                    transationReponse.data =
-                        new List<AllTransation>() {
-                      new AllTransation(){
+                    transationReponse.data = new List<AllTransation>() 
+                    { new AllTransation(){
                       monthlydata = monthlies,
                       yearlydata = Yearlyes,
-                       }
-                       };
+                    }};
                     if (monthlies.Count > 0 || Yearlyes.Count > 0)
                     {
                         transationReponse.StatusMessage = APIConstant.RecordFound;
@@ -204,14 +201,13 @@ namespace ReportService.Infrastructure.Repositories
             var query = _dbContext.Locations.AsQueryable();
 
             // Handle location ID filtering
-            if (transationRequest.locationId != null && transationRequest.locationId.Count()>0)
+            if (transationRequest.locationId?.Any() == true)
             {
                 query = query.Where(loc => transationRequest.locationId.Contains((int)loc.Id));
             }
 
             // Perform database-side join and grouping
-            var groupedData = query
-                .Join(_dbContext.PaymentTransaction,
+            var groupedData = query.Join(_dbContext.PaymentTransaction,
                       location => location.Id,
                       transaction => transaction.LocationId,
                       (location, transaction) => new { location, transaction })
@@ -254,7 +250,7 @@ namespace ReportService.Infrastructure.Repositories
                  py => py.LocationId,
                  (opp, py) => new { opp, py });
 
-            if (request.locationId != null && request.locationId.Count()>0)
+            if (request.locationId?.Any() == true)
             {
                 userTransactionsQuery = userTransactionsQuery
                     .Where(x => x.py.CreatedOn >= cutoffDate && request.locationId.Contains((int)x.py.LocationId));
@@ -513,7 +509,7 @@ namespace ReportService.Infrastructure.Repositories
 		}
 #endif
 
-        async Task<List<GetTransaction>> ITransationRepository.GetAllTransaction(AllTransactionRequest request)
+        async Task<List<GetTransaction>> ITransationRepository.GetAllTransaction(AllTransactionRequest allTransactionRequest)
         {
             List<GetTransaction> result = new List<GetTransaction>();
 
@@ -524,14 +520,14 @@ namespace ReportService.Infrastructure.Repositories
                 List<long> allowedLocations = baseLocations;
 
                 // 2. Apply locationId filter (convert int -> long)
-                if (request.locationId != null && request.locationId.Count > 0)
+                if (allTransactionRequest.locationId != null && allTransactionRequest.locationId.Any())
                 {
-                    var validUserLoc = request.locationId
+                    var validUserLoc = allTransactionRequest.locationId
                         .Where(x => x > 0)
                         .Select(x => (long)x)
                         .ToList();
 
-                    if (validUserLoc.Count > 0)
+                    if (validUserLoc.Any())
                     {
                         allowedLocations = baseLocations
                             .Where(x => validUserLoc.Contains(x))
@@ -541,25 +537,44 @@ namespace ReportService.Infrastructure.Repositories
 
                 // 3. Date handling (supports date-only or full timestamp)
                 bool hasDate =
-                    !string.IsNullOrWhiteSpace(request.fromdate) &&
-                    !string.IsNullOrWhiteSpace(request.todate);
+                    !string.IsNullOrWhiteSpace(allTransactionRequest.fromdate) &&
+                    !string.IsNullOrWhiteSpace(allTransactionRequest.todate);
 
                 DateTime? fromUtc = null;
                 DateTime? toUtc = null;
 
                 if (hasDate)
                 {
-                    DateTime fromLocal = DateTime.Parse(request.fromdate);
-                    DateTime toLocal = DateTime.Parse(request.todate);
+                    if (!DateTimeOffset.TryParse(
+                    allTransactionRequest.fromdate,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal,
+                    out var fromDto))
+                    {
+                        throw new ArgumentException($"Invalid fromdate: {allTransactionRequest.fromdate}");
+                    }
 
-                    if (request.fromdate.Length <= 10)
+                    if (!DateTimeOffset.TryParse(
+                            allTransactionRequest.todate,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.AssumeUniversal,
+                            out var toDto))
+                    {
+                        throw new ArgumentException($"Invalid todate: {allTransactionRequest.todate}");
+                    }
+
+                    DateTime fromLocal = fromDto.UtcDateTime;
+                    DateTime toLocal = toDto.UtcDateTime;
+
+                    // Handle date-only inputs (same behavior preserved)
+                    if ((allTransactionRequest.fromdate ?? string.Empty).Length <= 10)
                         fromLocal = fromLocal.Date;
 
-                    if (request.todate.Length <= 10)
+                    if ((allTransactionRequest.todate ?? string.Empty).Length <= 10)
                         toLocal = toLocal.Date.AddDays(1).AddSeconds(-1);
 
-                    fromUtc = DateTime.SpecifyKind(fromLocal, DateTimeKind.Utc);
-                    toUtc = DateTime.SpecifyKind(toLocal, DateTimeKind.Utc);
+                    fromUtc = fromLocal;
+                    toUtc = toLocal;
                 }
 
                 // 4. Base query
@@ -637,7 +652,8 @@ namespace ReportService.Infrastructure.Repositories
             }
             catch (Exception ex)
             {
-                // Log error here
+                Log.Error(ex, "Error in GetAllTransaction");
+                throw;
             }
 
             return result;

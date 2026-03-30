@@ -19,7 +19,7 @@ namespace ReportService.Core.Response
         }
         public int StatusCode { get; set; }
         public string StatusMessage { get; set; }
-        public List<Alldata> data { get; set; }
+        public List<Alldata>? data { get; set; }
     }
 
     public class SubscriptionReportList
@@ -84,8 +84,8 @@ namespace ReportService.Core.Response
     {
         public int? StatusCode { get; set; }
         public string? StatusMessage { get; set; }
-        public List<GetSubscription> data { get; set; }
-        public PaginationResponse paginationResponse { get; set; }
+        public List<GetSubscription>? data { get; set; }
+        public PaginationResponse? paginationResponse { get; set; }
     }
     public partial class GetSubscription
     {

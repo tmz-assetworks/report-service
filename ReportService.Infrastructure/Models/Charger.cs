@@ -27,6 +27,6 @@ namespace ReportService.Core.Models
         public string? ModifiedBy { get; set; }
         public DateTime? ModifiedOn { get; set; }
         public DateTime? DeactivationDate { get; set; }
-        public virtual ICollection<Port> Ports { get; set; }
+        public virtual ICollection<Port>? Ports { get; set; }
     }
 }

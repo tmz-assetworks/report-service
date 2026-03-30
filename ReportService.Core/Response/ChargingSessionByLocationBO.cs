@@ -6,13 +6,10 @@ using System.Threading.Tasks;
 
 namespace ReportService.Core.Entities.Charger
 {
-  
     public class ChargingSessionByLocationChartBO
     {
-
         public long Counts { get; set; }
-        public string ChargingStatus { get; set; }
-
+        public string? ChargingStatus { get; set; }
         public string? times { get; set; }
         public string?  svalue { get; set; }
         public string? Color { get; set; }
@@ -24,12 +21,11 @@ namespace ReportService.Core.Entities.Charger
             data = new List<ChargingSessionByLocationChartBO>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
-        public List<ChargingSessionByLocationChartBO> data { get; set; }
+        public string? StatusMessage { get; set; }
+        public List<ChargingSessionByLocationChartBO>? data { get; set; }
     }
     public class ChargingSessionLenghtByLocationChartBO
     {
-
         public int? SessionLenght { get; set; }
        
         public string? times { get; set; }
@@ -45,13 +41,11 @@ namespace ReportService.Core.Entities.Charger
         }
         public int StatusCode { get; set; }
         public string StatusMessage { get; set; }
-        public List<ChargingSessionLenghtByLocationChartBO> data { get; set; }
+        public List<ChargingSessionLenghtByLocationChartBO>? data { get; set; }
     }
     public class GasolinegallonChart
     {
-
         public string? Gasolinegallon { get; set; }
-
         public string? times { get; set; }
         public string? svalue { get; set; }
 
@@ -63,7 +57,7 @@ namespace ReportService.Core.Entities.Charger
             data = new List<GasolinegallonChart>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
-        public List<GasolinegallonChart> data { get; set; }
+        public string? StatusMessage { get; set; }
+        public List<GasolinegallonChart>? data { get; set; }
     }
 }

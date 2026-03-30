@@ -1,14 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using ReportService.Core.Entities.Charger;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
 using ReportService.Infrastructure.Repositories.Repository;
 using Serilog;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace ReportService.Infrastructure.Repositories
 {
@@ -28,19 +22,19 @@ namespace ReportService.Infrastructure.Repositories
                     lastNMonths = (int)lastDurationMonth; 
                 }
                 var today = DateTime.Today;
-                var monthList = new List<DateTime>();
+                List<DateTime> monthList;
 
                 if (lastNMonths > 0)
                 {
-                    var startDate = new DateTime(today.Year, today.Month, 1).AddMonths(-lastNMonths + 1);
+                    var startDate = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-lastNMonths + 1);
                     monthList = Enumerable.Range(0, lastNMonths)
                         .Select(i => startDate.AddMonths(i))
                         .ToList();
                 }
                 else
                 {
-                    var firstCreatedOn = await _dbContext.Charger.MinAsync(c => (DateTime?)c.CreatedOn) ?? today;
-                    var startDate = new DateTime(firstCreatedOn.Year, firstCreatedOn.Month, 1);
+                    var firstCreatedOn = await _dbContext.Charger.MinAsync(c => c.CreatedOn) ?? today;
+                    var startDate = new DateTime(firstCreatedOn.Year, firstCreatedOn.Month, 1, 0, 0, 0, DateTimeKind.Utc);
                     var totalMonths = ((today.Year - startDate.Year) * 12) + (today.Month - startDate.Month) + 1;
 
                     monthList = Enumerable.Range(0, totalMonths)
@@ -79,7 +73,7 @@ namespace ReportService.Infrastructure.Repositories
                           (port.DeactivationDate == null || port.DeactivationDate >= month)
                     select new
                     {
-                        MonthStart = new DateTime(month.Year, month.Month, 1),
+                        MonthStart = new DateTime(month.Year, month.Month, 1, 0, 0, 0, DateTimeKind.Utc),
                         port.ChargerTypeId,
                         port.ChargerId
                     })

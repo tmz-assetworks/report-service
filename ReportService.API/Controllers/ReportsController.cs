@@ -212,7 +212,7 @@ namespace ReportService.API.Controllers
                 _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
 
                 obj = await _mediator.Send(new GetAvialableChargerQuery(chargerAvialableRequest.LastDurationMonth));
-                if (obj.data.Count > 0)
+                if (obj.data?.Count > 0)
                 {
                     obj.StatusMessage = RespnoseMessage.Record_found;
                     obj.StatusCode = 200;
@@ -226,6 +226,7 @@ namespace ReportService.API.Controllers
             }
             catch (Exception ex)
             {
+                Log.Error($"Error occurred: {ex.Message}", ex);
                 obj.StatusMessage = RespnoseMessage.Opeartion_Failed;
                 obj.StatusCode = 404;
                 obj.data = null;
@@ -245,7 +246,7 @@ namespace ReportService.API.Controllers
                 _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
 
                 obj = await _mediator.Send(new GetPaymentReportQuery(chargerAvialableRequest.LastDurationMonth));
-                if (obj.data.Count > 0)
+                if (obj.data?.Count > 0)
                 {
                     obj.StatusMessage = RespnoseMessage.Record_found;
                     obj.StatusCode = 200;

@@ -74,7 +74,7 @@ namespace ReportService.Core.Response
             data = new List<ChargerByLocationBO>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
+        public string? StatusMessage { get; set; }
         public List<ChargerByLocationBO> data { get; set; }
     }
 
@@ -105,7 +105,7 @@ namespace ReportService.Core.Response
             data = new List<ChargerByLocationChartBO>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
+        public string? StatusMessage { get; set; }
         public List<ChargerByLocationChartBO> data { get; set; }
     }
     public class ChargingSession
@@ -126,8 +126,6 @@ namespace ReportService.Core.Response
         public DateTime? EndTime { get; set; }
         public DateTime? CreatedAt { get; set; }
         public DateTime? ModifiedAt { get; set; }
-
-
     }
 
     public class DispenserByLocationIdResponse
@@ -137,7 +135,7 @@ namespace ReportService.Core.Response
             data = new List<DispenserByLocation>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
+        public string? StatusMessage { get; set; }
         public List<DispenserByLocation> data { get; set; }
 
 
@@ -146,17 +144,11 @@ namespace ReportService.Core.Response
     public class DispenserByLocation
     {
         public long LocationId { get; set; }
-
         public string LocationName { get; set; }
-
         public string ContactPersonName { get; set; }
-
         public string AddressLine1 { get; set; }
-
         public string LocationStatusName { get; set; }
-
         public long LocationStatusId { get; set; }
-
         public string ChargeBoxId { get; set; }
         public long DispenserId { get; set; }
         public string SerialNumber { get; set; }
@@ -169,10 +161,10 @@ namespace ReportService.Core.Response
         public long Id { get; set; }
         public long ChargerId { get; set; }
         public int? ChargingCost { get; set; }
-        public string ChargingStatus { get; set; }
+        public string? ChargingStatus { get; set; }
         public int? ConnectorId { get; set; }
-        public string DeviceId { get; set; }
-        public string ReasonForStop { get; set; }
+        public string? DeviceId { get; set; }
+        public string? ReasonForStop { get; set; }
         public int? StartMeterValue { get; set; }
         public int? StartSoc { get; set; }
         public DateTime? StartTime { get; set; }
@@ -181,55 +173,26 @@ namespace ReportService.Core.Response
         public DateTime? EndTime { get; set; }
         public DateTime? CreatedAt { get; set; }
         public DateTime? ModifiedAt { get; set; }
-
         public long LocationId { get; set; }
-
         public string LocationName { get; set; }
-
         public string ContactPersonName { get; set; }
-
         public string AddressLine1 { get; set; }
-
         public string LocationStatusName { get; set; }
-
         public long LocationStatusId { get; set; }
-
         public string ChargeBoxId { get; set; }
-        //public long ChargerId { get; set; }
         public string SerialNumber { get; set; }
-
         public string? svalue { get; set; }
         public string? times { get; set; }
         public double? SessionLenght { get; set; }
         public double? SessionLenghtInMinutes { get; set; }
     }
 
-    //public class ChargerStatusResponse
-    //{
-    //    public ChargerStatusResponse()
-    //    {
-    //        data = new List<ChargerStatus>();
-    //    }
-    //    public int StatusCode { get; set; }
-    //    public string StatusMessage { get; set; }
-    //    public List<ChargerStatus> data { get; set; }
-    //}
-
-    //public class ChargerStatus
-    //{
-    //    public long ChargerId { get; set; }
-    //    public string ChargingStatus { get; set; }
-    //    public DateTime? StartTime { get; set; }
-    //    public string ChargeBoxId { get; set; }
-    //}
     public class MilesAddedByLocationRequest
     {
         public List<int> LocationIds { get; set; }
         public string? Duration { get; set; }
         public string? chargerBoxId { get; set; }
         public string? Opratorid { get; set; }
-
-
     }
 
     public class EventLogRequestBO
@@ -249,29 +212,19 @@ namespace ReportService.Core.Response
         public DateTime? EndTime { get; set; }
         public DateTime? CreatedAt { get; set; }
         public DateTime? ModifiedAt { get; set; }
-
         public long LocationId { get; set; }
-
         public string LocationName { get; set; }
-
         public string ContactPersonName { get; set; }
-
         public string AddressLine1 { get; set; }
-
         public string LocationStatusName { get; set; }
-
         public long LocationStatusId { get; set; }
-
         public string ChargeBoxId { get; set; }
-        //public long ChargerId { get; set; }
         public string SerialNumber { get; set; }
         public string? times { get; set; }
     }
     public class OcppEventLogRequest
     {
         public List<string> chargerboxid { get; set; }
-
-
     }
 
 
@@ -308,9 +261,7 @@ namespace ReportService.Core.Response
     }
     public class UpcomingSessionsResponse
     {
-
         public long Counts { get; set; }
-
         public string? value { get; set; }
 
     }
@@ -321,17 +272,13 @@ namespace ReportService.Core.Response
             data = new List<UpcomingSessionsResponse>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
+        public string? StatusMessage { get; set; }
         public List<UpcomingSessionsResponse> data { get; set; }
     }
     public class UpcomingSessionChartBO
     {
-
-
         public string? value { get; set; }
         public string? Count { get; set; }
-
-
     }
 
     public class LevelIIntervalDuration
@@ -339,12 +286,10 @@ namespace ReportService.Core.Response
         public string? laveltype { get; set; }
         public string? duration { get; set; }
         public TimeSpan interval { get; set; }
-
     }
     public class AvialableChargerRequest
     {
         public int? LastDurationMonth { get; set; }
-
     }
     public class AvialableChargerResponse
     {
@@ -353,22 +298,19 @@ namespace ReportService.Core.Response
             data = new List<AvialableChargerByMonth>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
-        public List<AvialableChargerByMonth> data { get; set; }
-
+        public string? StatusMessage { get; set; }
+        public List<AvialableChargerByMonth>? data { get; set; }
     }
     public class AvialableChargerByMonth
     {
         public string? ChargerType { get; set; }
         public string? Month { get; set; }
         public int? AvialableChargerCount { get; set; }
-        
     }
 
     public class PaymentReportRequest
     {
         public int? LastDurationMonth { get; set; }
-
     }
     public class PaymentReportResponse
     {
@@ -377,8 +319,8 @@ namespace ReportService.Core.Response
             data = new List<PaymentReportByMonth>();
         }
         public int StatusCode { get; set; }
-        public string StatusMessage { get; set; }
-        public List<PaymentReportByMonth> data { get; set; }
+        public string? StatusMessage { get; set; }
+        public List<PaymentReportByMonth>? data { get; set; }
 
     }
     public class PaymentReportByMonth
