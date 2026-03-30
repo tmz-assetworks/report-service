@@ -1,4 +1,4 @@
-using Azure.Core;
+﻿using Azure.Core;
 using Microsoft.EntityFrameworkCore;
 using ReportService.Core.Entities;
 using ReportService.Core.Repository;
@@ -24,146 +24,252 @@ namespace ReportService.Infrastructure.Repositories
             _locationRepository = locationRepository;
         }
 
-        async Task<TransationResponse> ITransationRepository.GetTransation(TransationRequest transationRequest)
+        Task<TransationResponse> ITransationRepository.GetTransation(TransationRequest request)
         {
-            List<TransationReport> SubscriptionReport = new List<TransationReport>();
-            TransationResponse transationReponse = new TransationResponse();
+            var response = new TransationResponse();
+
             try
             {
-                if (!string.IsNullOrEmpty(transationRequest.OperatorId))
-                {
-                    List<YearlyTransation> Yearlyes;
-                    List<MonthlyTransation> monthlies;
-                    // Materialize once (avoid DataReader issue)
-                    var locations = _dbContext.Locations.ToList();
-                    var payments = _dbContext.PaymentTransaction.ToList();
-                    var users = _dbContext.Users.ToList();
-                    var operatorMaps = _dbContext.OperatorUserMapper.ToList();
+                if (string.IsNullOrEmpty(request.OperatorId))
+                    return Task.FromResult(BuildEmptyResponse(response));
 
-                    if (string.Equals(_tokenBase.getRole(), "admin", StringComparison.OrdinalIgnoreCase))
-                    {
-                        monthlies = locations
-                                       .Join(payments,
-                                             l => l.Id,
-                                             p => p.LocationId,
-                                             (l, p) => new { l, p })
-                                       .GroupBy(y => new
-                                       {
-                                           y.p.CreatedOn.Month,
-                                           y.p.CreatedOn.Year
-                                       })
-                                       .Select(n => new MonthlyTransation
-                                       {
-                                           MontlyPrice = (float)n.Sum(x => x.p.TotalAmount),
-                                           MonthYear = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat1)) + " " + n.Key.Year,
-                                           svalue = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat)) ?? string.Empty
-                                       })
-                                       .OrderBy(t => t.svalue)
-                                       .ToList();
+                // Materialize once (fix DataReader issue)
+                var locations = _dbContext.Locations.ToList();
+                var payments = _dbContext.PaymentTransaction.ToList();
+                var users = _dbContext.Users.ToList();
+                var operatorMaps = _dbContext.OperatorUserMapper.ToList();
 
-                        Yearlyes = locations
-                                     .Join(payments,
-                                           l => l.Id,
-                                           p => p.LocationId,
-                                           (l, p) => new { l, p })
-                                     .GroupBy(y => new
-                                     {
-                                         y.p.CreatedOn.Year
-                                     })
-                                     .Select(n => new YearlyTransation
-                                     {
-                                         YearlyPrice = (float)n.Sum(x => x.p.TotalAmount),
-                                         Year = n.Key.Year.ToString()
-                                     })
-                                     .OrderBy(t => t.Year)
-                                     .ToList();
+                bool isAdmin = string.Equals(_tokenBase.getRole(), "admin", StringComparison.OrdinalIgnoreCase);
 
-                    }
-                    else
-                    {
-                        monthlies = users
-                                         .Where(x => x.ObjectId == transationRequest.OperatorId)
-                                         .Join(operatorMaps,
-                                               u => u.Id,
-                                               op => op.UserId,
-                                               (u, op) => new { u, op })
-                                         .Join(payments,
-                                               opp => opp.op.LocationId,
-                                               p => p.LocationId,
-                                               (opp, p) => new { opp, p })
-                                         .GroupBy(y => new
-                                         {
-                                             y.p.CreatedOn.Month,
-                                             y.p.CreatedOn.Year
-                                         })
-                                         .Select(n => new MonthlyTransation
-                                         {
-                                             MontlyPrice = (float)n.Sum(x => x.p.TotalAmount),
-                                             MonthYear = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat1)) + " " + n.Key.Year,
-                                             svalue = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat)) ?? string.Empty
-                                         })
-                                         .OrderBy(t => t.svalue)
-                                         .ToList();
+                var dataSource = isAdmin
+                    ? locations.Join(payments, l => l.Id, p => p.LocationId, (l, p) => new { p })
+                    : users.Where(x => x.ObjectId == request.OperatorId)
+                           .Join(operatorMaps, u => u.Id, op => op.UserId, (u, op) => new { op })
+                           .Join(payments, opp => opp.op.LocationId, p => p.LocationId, (opp, p) => new { p });
 
-                        Yearlyes = users
-                                   .Where(x => x.ObjectId == transationRequest.OperatorId)
-                                   .Join(operatorMaps,
-                                         u => u.Id,
-                                         op => op.UserId,
-                                         (u, op) => new { u, op })
-                                   .Join(payments,
-                                         opp => opp.op.LocationId,
-                                         p => p.LocationId,
-                                         (opp, p) => new { opp, p })
-                                   .GroupBy(y => new
-                                   {
-                                       y.p.CreatedOn.Year
-                                   })
-                                   .Select(n => new YearlyTransation
-                                   {
-                                       YearlyPrice = (float)n.Sum(x => x.p.TotalAmount),
-                                       Year = n.Key.Year.ToString()
-                                   })
-                                   .OrderBy(t => t.Year)
-                                   .ToList();
+                var monthlies = GetMonthly(dataSource);
+                var yearlyes = GetYearly(dataSource);
 
-                    }
+                response.data = new List<AllTransation>
+                              {
+                                  new AllTransation
+                                  {
+                                      monthlydata = monthlies,
+                                      yearlydata = yearlyes
+                                  }
+                              };
 
-                    transationReponse.data = new List<AllTransation>() 
-                    { new AllTransation(){
-                      monthlydata = monthlies,
-                      yearlydata = Yearlyes,
-                    }};
-                    if (monthlies.Count > 0 || Yearlyes.Count > 0)
-                    {
-                        transationReponse.StatusMessage = APIConstant.RecordFound;
-                        transationReponse.StatusCode = (int)HttpStatusCode.OK;
-                    }
-                    else
-                    {
-                        transationReponse.StatusMessage = APIConstant.RecordNotFound;
-                        transationReponse.StatusCode = (int)HttpStatusCode.OK;
-                        transationReponse.data = new List<AllTransation>();
-                    }
-                }
-                else
-                {
-                    transationReponse.StatusMessage = APIConstant.RecordNotFound;
-                    transationReponse.StatusCode = (int)HttpStatusCode.OK;
-                    transationReponse.data = new List<AllTransation>();
-                }
+                return Task.FromResult(
+                    (monthlies.Count > 0 || yearlyes.Count > 0)
+                     ? BuildSuccessResponse(response)
+                     : BuildEmptyResponse(response)
+        );
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "Error occurred in GetTransation");
-                transationReponse.StatusMessage = APIConstant.RequestStatus;
-                transationReponse.StatusCode = (int)HttpStatusCode.BadRequest;
-                transationReponse.data = new List<AllTransation>();
-
+                response.StatusMessage = APIConstant.RequestStatus;
+                response.StatusCode = (int)HttpStatusCode.BadRequest;
+                response.data = new List<AllTransation>();
+                return Task.FromResult(response);
             }
-            return await Task.FromResult(transationReponse);
-
         }
+
+
+        private List<MonthlyTransation> GetMonthly(IEnumerable<dynamic> source)
+        {
+            return source
+                .GroupBy(y => new
+                {
+                    y.p.CreatedOn.Month,
+                    y.p.CreatedOn.Year
+                })
+                .Select(n => new MonthlyTransation
+                {
+                    MontlyPrice = n.Sum(x => (float)x.p.TotalAmount),
+
+                    MonthYear = n.Select(r => r.p.CreatedOn.ToString(APIConstant.DateFormat1))
+                                 .DefaultIfEmpty(string.Empty)
+                                 .Min() + " " + n.Key.Year,
+
+                    svalue = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat)) ?? string.Empty
+                })
+                .OrderBy(t => t.svalue)
+                .ToList();
+        }
+
+        private List<YearlyTransation> GetYearly(IEnumerable<dynamic> source)
+        {
+            return source
+                .GroupBy(y => new
+                {
+                    y.p.CreatedOn.Year
+                })
+                .Select(n => new YearlyTransation
+                {
+                    YearlyPrice = n.Sum(x => (float)x.p.TotalAmount), // ✅ FIX
+
+                    Year = n.Key.Year.ToString()
+                })
+                .OrderBy(t => t.Year)
+                .ToList();
+        }
+
+        private TransationResponse BuildSuccessResponse(TransationResponse response)
+        {
+            response.StatusMessage = APIConstant.RecordFound;
+            response.StatusCode = (int)HttpStatusCode.OK;
+            return response;
+        }
+
+        private TransationResponse BuildEmptyResponse(TransationResponse response)
+        {
+            response.StatusMessage = APIConstant.RecordNotFound;
+            response.StatusCode = (int)HttpStatusCode.OK;
+            response.data = new List<AllTransation>();
+            return response;
+        }
+
+        //async Task<TransationResponse> ITransationRepository.GetTransation(TransationRequest transationRequest)
+        //{
+        //    List<TransationReport> SubscriptionReport = new List<TransationReport>();
+        //    TransationResponse transationReponse = new TransationResponse();
+        //    try
+        //    {
+        //        if (!string.IsNullOrEmpty(transationRequest.OperatorId))
+        //        {
+        //            List<YearlyTransation> Yearlyes;
+        //            List<MonthlyTransation> monthlies;
+        //            // Materialize once (avoid DataReader issue)
+        //            var locations = _dbContext.Locations.ToList();
+        //            var payments = _dbContext.PaymentTransaction.ToList();
+        //            var users = _dbContext.Users.ToList();
+        //            var operatorMaps = _dbContext.OperatorUserMapper.ToList();
+
+        //            if (string.Equals(_tokenBase.getRole(), "admin", StringComparison.OrdinalIgnoreCase))
+        //            {
+        //                monthlies = locations
+        //                               .Join(payments,
+        //                                     l => l.Id,
+        //                                     p => p.LocationId,
+        //                                     (l, p) => new { l, p })
+        //                               .GroupBy(y => new
+        //                               {
+        //                                   y.p.CreatedOn.Month,
+        //                                   y.p.CreatedOn.Year
+        //                               })
+        //                               .Select(n => new MonthlyTransation
+        //                               {
+        //                                   MontlyPrice = (float)n.Sum(x => x.p.TotalAmount),
+        //                                   MonthYear = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat1)) + " " + n.Key.Year,
+        //                                   svalue = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat)) ?? string.Empty
+        //                               })
+        //                               .OrderBy(t => t.svalue)
+        //                               .ToList();
+
+        //                Yearlyes = locations
+        //                             .Join(payments,
+        //                                   l => l.Id,
+        //                                   p => p.LocationId,
+        //                                   (l, p) => new { l, p })
+        //                             .GroupBy(y => new
+        //                             {
+        //                                 y.p.CreatedOn.Year
+        //                             })
+        //                             .Select(n => new YearlyTransation
+        //                             {
+        //                                 YearlyPrice = (float)n.Sum(x => x.p.TotalAmount),
+        //                                 Year = n.Key.Year.ToString()
+        //                             })
+        //                             .OrderBy(t => t.Year)
+        //                             .ToList();
+
+        //            }
+        //            else
+        //            {
+        //                monthlies = users
+        //                                 .Where(x => x.ObjectId == transationRequest.OperatorId)
+        //                                 .Join(operatorMaps,
+        //                                       u => u.Id,
+        //                                       op => op.UserId,
+        //                                       (u, op) => new { u, op })
+        //                                 .Join(payments,
+        //                                       opp => opp.op.LocationId,
+        //                                       p => p.LocationId,
+        //                                       (opp, p) => new { opp, p })
+        //                                 .GroupBy(y => new
+        //                                 {
+        //                                     y.p.CreatedOn.Month,
+        //                                     y.p.CreatedOn.Year
+        //                                 })
+        //                                 .Select(n => new MonthlyTransation
+        //                                 {
+        //                                     MontlyPrice = (float)n.Sum(x => x.p.TotalAmount),
+        //                                     MonthYear = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat1)) + " " + n.Key.Year,
+        //                                     svalue = n.Min(r => r.p.CreatedOn.ToString(APIConstant.DateFormat)) ?? string.Empty
+        //                                 })
+        //                                 .OrderBy(t => t.svalue)
+        //                                 .ToList();
+
+        //                Yearlyes = users
+        //                           .Where(x => x.ObjectId == transationRequest.OperatorId)
+        //                           .Join(operatorMaps,
+        //                                 u => u.Id,
+        //                                 op => op.UserId,
+        //                                 (u, op) => new { u, op })
+        //                           .Join(payments,
+        //                                 opp => opp.op.LocationId,
+        //                                 p => p.LocationId,
+        //                                 (opp, p) => new { opp, p })
+        //                           .GroupBy(y => new
+        //                           {
+        //                               y.p.CreatedOn.Year
+        //                           })
+        //                           .Select(n => new YearlyTransation
+        //                           {
+        //                               YearlyPrice = (float)n.Sum(x => x.p.TotalAmount),
+        //                               Year = n.Key.Year.ToString()
+        //                           })
+        //                           .OrderBy(t => t.Year)
+        //                           .ToList();
+
+        //            }
+
+        //            transationReponse.data = new List<AllTransation>() 
+        //            { new AllTransation(){
+        //              monthlydata = monthlies,
+        //              yearlydata = Yearlyes,
+        //            }};
+        //            if (monthlies.Count > 0 || Yearlyes.Count > 0)
+        //            {
+        //                transationReponse.StatusMessage = APIConstant.RecordFound;
+        //                transationReponse.StatusCode = (int)HttpStatusCode.OK;
+        //            }
+        //            else
+        //            {
+        //                transationReponse.StatusMessage = APIConstant.RecordNotFound;
+        //                transationReponse.StatusCode = (int)HttpStatusCode.OK;
+        //                transationReponse.data = new List<AllTransation>();
+        //            }
+        //        }
+        //        else
+        //        {
+        //            transationReponse.StatusMessage = APIConstant.RecordNotFound;
+        //            transationReponse.StatusCode = (int)HttpStatusCode.OK;
+        //            transationReponse.data = new List<AllTransation>();
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Log.Error(ex, "Error occurred in GetTransation");
+        //        transationReponse.StatusMessage = APIConstant.RequestStatus;
+        //        transationReponse.StatusCode = (int)HttpStatusCode.BadRequest;
+        //        transationReponse.data = new List<AllTransation>();
+
+        //    }
+        //    return await Task.FromResult(transationReponse);
+
+        //}
 
         Task<TransationResponse> ITransationRepository.GetCostData(TransationRequest transationRequest)
         {
