@@ -12,6 +12,9 @@ namespace ReportService.Infrastructure.Repositories
     public class ChargingSessionRepository : OcppRepository<ChargerSessionByLocationResponse>, IChargerSessionRepository
     {
         private readonly ILocationRepository _locationRepository;
+        private const string StatusCharging = "Charging";
+        private const string StatusCompleted = "Completed";
+        private const string StatusInterrupted = "Interrupted";
         public ChargingSessionRepository(Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository, TokenBase token) : base(dbContext, token)
         {
             _locationRepository = locationRepository;
@@ -103,7 +106,7 @@ namespace ReportService.Infrastructure.Repositories
             }
             catch (Exception ex)
             {
-                Log.Information("error occurred :" + ex.Message);
+                Log.Error(ex, "Error occurred while processing request");
                 obj.StatusMessage = "Operation failed!";
                 obj.StatusCode = 404;
                 obj.data = null;
@@ -120,7 +123,7 @@ namespace ReportService.Infrastructure.Repositories
             {
                 interval = new TimeSpan(4, 0, 0);
                 string[] times = { "04", "08", "12", "16" };
-                string[] statuses = { "Charging", "Completed", "Interrupted", "Completed" };
+                string[] statuses = { StatusCharging, StatusCompleted, StatusInterrupted, StatusCompleted };
 
                 for (int i = 0; i < times.Length; i++)
                 {
@@ -137,8 +140,7 @@ namespace ReportService.Infrastructure.Repositories
             {
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "day";
-
-                string[] statuses = { "Charging", "Completed", "Interrupted", "Completed" };
+                string[] statuses = { StatusCharging, StatusCompleted, StatusInterrupted, StatusCompleted };
 
                 for (int i = 1; i <= 4; i++)
                 {
@@ -160,7 +162,7 @@ namespace ReportService.Infrastructure.Repositories
                 laveltype = "date";
 
                 int[] days = { 6, 12, 18, 24 };
-                string[] statuses = { "Charging", "Completed", "Interrupted", "Completed" };
+                string[] statuses = { StatusCharging, StatusCompleted, StatusInterrupted, StatusCompleted };
 
                 for (int i = 0; i < days.Length; i++)
                 {
@@ -179,7 +181,7 @@ namespace ReportService.Infrastructure.Repositories
             {
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "month";
-                string[] statuses = { "Charging", "Completed", "Interrupted", "Completed" };
+                string[] statuses = { StatusCharging, StatusCompleted, StatusInterrupted, StatusCompleted };
 
                 for (int i = 1; i <= 4; i++)
                 {

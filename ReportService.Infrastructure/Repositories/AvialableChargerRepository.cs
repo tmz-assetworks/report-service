@@ -56,15 +56,15 @@ namespace ReportService.Infrastructure.Repositories
                                       }).ToList();
 
                 var portData = await _dbContext.Port
-                    .Include(p => p.Charger)
-                    .Select(p => new
-                    {
-                        p.ChargerId,
-                        p.ChargerTypeId,
-                        p.Charger.CreatedOn,
-                        p.Charger.DeactivationDate
-                    })
-                    .ToListAsync(); // client-side loop starts here
+                                .Include(p => p.Charger)
+                                .Select(p => new
+                                {
+                                    p.ChargerId,
+                                    p.ChargerTypeId,
+                                    CreatedOn = p.Charger != null ? p.Charger.CreatedOn : (DateTime?)null,
+                                    DeactivationDate = p.Charger != null ? p.Charger.DeactivationDate : null
+                                })
+                                .ToListAsync();
 
                 var availableChargers = (
                     from month in monthList

@@ -55,8 +55,8 @@ namespace ReportService.Infrastructure.Repositories
                     {
                         p.ChargerId,
                         p.ChargerTypeId,
-                        p.Charger.CreatedOn,
-                        p.Charger.DeactivationDate
+                        CreatedOn = p.Charger != null ? p.Charger.CreatedOn : (DateTime?)null,
+                        DeactivationDate = p.Charger != null ? p.Charger.DeactivationDate : null
                     })
                     .ToListAsync();
 
@@ -100,26 +100,36 @@ namespace ReportService.Infrastructure.Repositories
                 var billingLookup = billingData.GroupBy(b => b.ChargerTypeId ?? 0).ToDictionary(g => g.Key, g => g.ToList());
 
                 // 7. Combine availability with billing prices
-                var finalResult = (from a in availability
-                                   let reportDate = new DateTime(a.Month.Year, a.Month.Month, 1, 0, 0, 0, DateTimeKind.Utc)
-                                   let billing = billingLookup.ContainsKey(a.ChargerTypeId)
-                                       ? billingLookup[a.ChargerTypeId]
-                                           .FirstOrDefault(b =>
-                                               reportDate >= new DateTime((int)b.StartYear, (int)b.StartMonth, 1, 0, 0, 0, DateTimeKind.Utc) &&
-                                               reportDate <= new DateTime((int)b.EndYear, (int)b.EndMonth, 1, 0, 0, 0, DateTimeKind.Utc))
-                                       : null
-                                   let monthlyPrice = (billing?.Price ?? 0.0) / 12.0
-                                   select new PaymentReportByMonth
+
+
+                var finalResult = availability
+                                   .Select(a =>
                                    {
-                                       Month = a.Month.ToString("yyyy-MM"),
-                                       ChargerType = a.ChargerTypeName,
-                                       AvailableCount = a.AvailableCount,
-                                       AnnualCost = billing?.Price ?? 0.0,
-                                       TotalCollection = Math.Round(a.AvailableCount * monthlyPrice, 3).ToString()
+                                       var reportDate = new DateTime( a.Month.Year, a.Month.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                                       billingLookup.TryGetValue(a.ChargerTypeId, out var billingList);
+                                       var billing = billingList?.FirstOrDefault(b =>
+                                           b.StartYear.HasValue && b.StartMonth.HasValue &&
+                                           b.EndYear.HasValue && b.EndMonth.HasValue &&
+
+                                           reportDate >= new DateTime( b.StartYear.Value, b.StartMonth.Value, 1, 0, 0, 0, DateTimeKind.Utc) &&
+                                           reportDate <= new DateTime( b.EndYear.Value, b.EndMonth.Value, 1, 0, 0, 0, DateTimeKind.Utc)
+                                       );
+
+                                       var monthlyPrice = (billing?.Price ?? 0.0) / 12.0;
+
+                                       return new PaymentReportByMonth
+                                       {
+                                           Month = a.Month.ToString("yyyy-MM"),
+                                           ChargerType = a.ChargerTypeName,
+                                           AvailableCount = a.AvailableCount,
+                                           AnnualCost = billing?.Price ?? 0.0,
+                                           TotalCollection = Math.Round(a.AvailableCount * monthlyPrice, 3).ToString()
+                                       };
                                    })
-                                  .OrderBy(r => r.Month)
-                                  .ThenBy(r => r.ChargerType)
-                                  .ToList();
+                                   .OrderBy(r => r.Month)
+                                   .ThenBy(r => r.ChargerType)
+                                   .ToList();
+
                 if (finalResult.Count > 0)
                     obj.StatusMessage = "Record Found";
                 else
