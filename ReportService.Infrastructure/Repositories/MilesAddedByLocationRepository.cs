@@ -1,15 +1,9 @@
 using Microsoft.Extensions.Configuration;
-using Newtonsoft.Json;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
-using ReportService.Helper;
 using ReportService.Infrastructure.Helper;
 using ReportService.Infrastructure.Repositories.Repository;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Serilog;
 using static ReportService.Core.Response.MilesAddedByLocation;
 
 namespace ReportService.Infrastructure.Repositories
@@ -28,7 +22,7 @@ namespace ReportService.Infrastructure.Repositories
 
         async Task<MilesAddedByLocationChartResponse> IMilesAddedByLocationQueryRepository.GetMilesAddedByLocation(List<int> location, string duration, string chargeBoxId)
         {
-            List<MilesAddedByLocationResponse> finalon = null;
+            List<MilesAddedByLocationResponse>? finalon = null;
             MilesAddedByLocationChartResponse obj = new MilesAddedByLocationChartResponse();
             DispenserByLocationIdResponse dispenserByLocationIdResponse = new DispenserByLocationIdResponse();
             try
@@ -37,9 +31,9 @@ namespace ReportService.Infrastructure.Repositories
                     duration = "1";
                 
                 LevelIIntervalDuration Miobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
-                duration = Miobj.duration;
-                TimeSpan interval = Miobj.interval;
-                string laveltype = Miobj.laveltype;
+                duration = Miobj?.duration ?? "1";
+                TimeSpan interval = Miobj?.interval ?? TimeSpan.Zero;
+                string laveltype = Miobj?.laveltype ?? string.Empty;
 
                 List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
                 List<ChargingSessionByLocationBO> res = (from s in chargeBoxId != "" ? _dbContext.ChargingSessions.ToList().Where(o => chargeBoxId.Equals(o.DeviceId)) : _dbContext.ChargingSessions.ToList()
@@ -56,28 +50,24 @@ namespace ReportService.Infrastructure.Repositories
                                                              EndMeterValue = s.EndMeterValue,
                                                              EndSoc = s.EndSoc,
                                                              EndTime = s.EndTime,
-
                                                              LocationId = charger.LocationId,
                                                              LocationName = locations.LocationName,
                                                              LocationStatusName = "",
                                                              LocationStatusId = 0,
                                                              ChargeBoxId = charger.ChargeBoxId,
-                                                             //times = (s.StartTime.HasValue == true ? s.StartTime.ToString() : "").Split(" ")[1].Split(":")[0].ToString(),
                                                              svalue = (s.StartTime.HasValue == true ?
-                                                     laveltype == "time" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("HH") :
-                                                     laveltype == "day" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") :
-                                                     laveltype == "date" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") :
-                                                     (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") : ""),
-                                                             times = (s.StartTime.HasValue == true ?
-                                                     laveltype == "time" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("HH") :
-                                                     laveltype == "day" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dddd") :
-                                                     laveltype == "date" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dd-MM-yyyy") :
-                                                     (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMMM") : ""),
-
+                                                             laveltype == "time" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("HH") :
+                                                             laveltype == "day" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") :
+                                                             laveltype == "date" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") :
+                                                             (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") : ""),
+                                                                     times = (s.StartTime.HasValue == true ?
+                                                             laveltype == "time" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("HH") :
+                                                             laveltype == "day" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dddd") :
+                                                             laveltype == "date" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dd-MM-yyyy") :
+                                                             (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMMM") : ""),
                                                              SerialNumber = "",
-                                                         }).ToList<ChargingSessionByLocationBO>();
+                                                         }).ToList();
 
-                
                 finalon = null;
                 if (res.Count <= 0)
                 {
@@ -89,16 +79,12 @@ namespace ReportService.Infrastructure.Repositories
                 .GroupBy(x => new { x.times })
                 .Select(y => new MilesAddedByLocationResponse()
                 {
-                    // Times = y.Key.times.Length == 2 ? y.Key.times : "0" + y.Key.times,
                     svalue = y.Max(f => f.svalue),
                     Times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
                     RangeAdded = Math.Round((Convert.ToDouble((y.Sum(t => t.EndMeterValue)) - (Convert.ToDouble(y.Sum(t => t.StartMeterValue)) <= 0 ? 0 : Convert.ToDouble(y.Sum(t => t.StartMeterValue)))) / (100 * Convert.ToDouble(fuleeffersiancy)))/1000, 2)
-
                 }
-                ).OrderBy(t => t.svalue).ToList<MilesAddedByLocationResponse>();
+                ).OrderBy(t => t.svalue).ToList();
                 }
-                
-
                 if (finalon.Count > 0)
                     obj.StatusMessage = "Record Found";
                 else
@@ -108,6 +94,7 @@ namespace ReportService.Infrastructure.Repositories
             }
             catch (Exception ex)
             {
+                Log.Information("error occurred :" + ex.Message);
                 obj.StatusMessage = "Failed!";
                 obj.StatusCode = 404;
                 obj.data = null;
@@ -116,56 +103,72 @@ namespace ReportService.Infrastructure.Repositories
         }
         public List<MilesAddedByLocationResponse> getstatus(string duration)
         {
-            List<MilesAddedByLocationResponse> chargingSessionByLocationBOs = new List<MilesAddedByLocationResponse>();
-
+            var chargingSessionByLocationBOs = new List<MilesAddedByLocationResponse>();
             string laveltype = "time";
             TimeSpan interval = new TimeSpan(4, 0, 0);
+            var now = DateTime.UtcNow;
+
             if (duration == "1")
             {
-                duration = "1";
                 interval = new TimeSpan(4, 0, 0);
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = "04", svalue = "04", RangeAdded=0 });
-
-
+                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse()
+                {
+                    Times = "04",
+                    svalue = "04",
+                    RangeAdded = 0
+                });
             }
-            if (duration == "6")
+            else if (duration == "6")
             {
-                duration = "6";
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "day";
 
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-1).ToString("dddd"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-2).ToString("dddd"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-3).ToString("dddd"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-4).ToString("dddd"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-
+                for (int i = 1; i <= 4; i++)
+                {
+                    var date = now.AddDays(-i);
+                    var aligned = new DateTime( (date.Ticks / interval.Ticks) * interval.Ticks, DateTimeKind.Utc);
+                    chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse()
+                    {
+                        Times = date.ToString("dddd"),
+                        RangeAdded = 0,
+                        svalue = aligned.ToString("MMdd")
+                    });
+                }
             }
-            else
-            if (duration == "28")
+            else if (duration == "28")
             {
-
                 interval = new TimeSpan(24 * 7, 0, 0);
                 laveltype = "date";
-
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-6).ToString("dd-MM-yyyy"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-6).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-12).ToString("dd-MM-yyyy"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-12).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-18).ToString("dd-MM-yyyy"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-18).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddDays(-24).ToString("dd-MM-yyyy"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddDays(-24).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                int[] days = { 6, 12, 18, 24 };
+                foreach (var d in days)
+                {
+                    var date = now.AddDays(-d);
+                    var aligned = new DateTime( (date.Ticks / interval.Ticks) * interval.Ticks, DateTimeKind.Utc);
+                    chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse()
+                    {
+                        Times = date.ToString("dd-MM-yyyy"),
+                        RangeAdded = 0,
+                        svalue = aligned.ToString("MMdd")
+                    });
+                }
             }
-            else
-            if (duration == "90")
+            else if (duration == "90")
             {
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "month";
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddMonths(-1).ToString("MMMM"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddMonths(-2).ToString("MMMM"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddMonths(-3).ToString("MMMM"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-                chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse() { Times = DateTime.Now.AddMonths(-4).ToString("MMMM"), RangeAdded = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-
-
+                for (int i = 1; i <= 4; i++)
+                {
+                    var date = now.AddMonths(-i);
+                    var aligned = new DateTime( (date.Ticks / interval.Ticks) * interval.Ticks, DateTimeKind.Utc);
+                    chargingSessionByLocationBOs.Add(new MilesAddedByLocationResponse()
+                    {
+                        Times = date.ToString("MMMM"),
+                        RangeAdded = 0,
+                        svalue = aligned.ToString("MM")
+                    });
+                }
             }
             return chargingSessionByLocationBOs;
-
         }
     }
 }

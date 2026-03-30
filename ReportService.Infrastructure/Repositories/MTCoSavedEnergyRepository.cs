@@ -1,20 +1,8 @@
-﻿using Newtonsoft.Json;
-
-using ReportService.Core.Entities.Charger;
-using ReportService.Core.Response;
-using ReportService.Helper;
-using ReportService.Infrastructure.Repositories.Repository;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Microsoft.Extensions.Configuration;
 using ReportService.Core.Repository.Base;
-using ReportService.Core.Entities;
-using Microsoft.Extensions.Configuration;
-using static ReportService.Infrastructure.EnumData.ColorsEnum;
+using ReportService.Core.Response;
 using ReportService.Infrastructure.Helper;
-using ReportService.Infrastructure.Models;
+using ReportService.Infrastructure.Repositories.Repository;
 
 namespace ReportService.Infrastructure.Repositories
 {
@@ -42,9 +30,9 @@ namespace ReportService.Infrastructure.Repositories
             List<MTCo2SavedEnergy> mTCo2SavedEnergyData = new List<MTCo2SavedEnergy>();
             
             LevelIIntervalDuration Mtobj = await _locationRepository.GetAllLevelIIntervalDuration(duration);
-            duration = Mtobj.duration;
-            TimeSpan interval = Mtobj.interval;
-            string laveltype = Mtobj.laveltype;
+            duration = Mtobj?.duration ?? "1";
+            TimeSpan interval = Mtobj?.interval ?? TimeSpan.Zero;
+            string laveltype = Mtobj?.laveltype ?? string.Empty;
             List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
             mTCo2SavedEnergyData = (
                                     from s in  _dbContext.ChargingSessions.ToList()
@@ -66,8 +54,8 @@ namespace ReportService.Infrastructure.Repositories
                                                      laveltype == "day" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dddd") :
                                                      laveltype == "date" ? (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("dd-MM-yyyy") :
                                                      (new DateTime((s.StartTime.Value.Ticks / interval.Ticks) * interval.Ticks)).ToString("MMMM") : ""),
-                                    }).ToList<MTCo2SavedEnergy>();
-            List<MTCo2SavedEnergy> finalResult = null;
+                                    }).ToList();
+            List<MTCo2SavedEnergy>? finalResult = null;
             if (mTCo2SavedEnergyData.Count <= 0)
             {
                 finalResult = getstatus(duration);
@@ -83,62 +71,76 @@ namespace ReportService.Infrastructure.Repositories
                         times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
                         value = Math.Round(((y.Sum(t => t.value)) / gasolineInKiloWatt * lbsofCO2emitted)/1000, 2)
                     }
-                    ).OrderBy(t => (t.svalue)).Where(e => e.value > 0).ToList<MTCo2SavedEnergy>();
+                    ).OrderBy(t => (t.svalue)).Where(e => e.value > 0).ToList();
             }
             return finalResult;
         }
         public List<MTCo2SavedEnergy> getstatus(string duration)
         {
-            List<MTCo2SavedEnergy> chargingSessionByLocationBOs = new List<MTCo2SavedEnergy>();
-
+            var chargingSessionByLocationBOs = new List<MTCo2SavedEnergy>();
             string laveltype = "time";
             TimeSpan interval = new TimeSpan(4, 0, 0);
+            var now = DateTime.UtcNow; 
             if (duration == "1")
             {
-                duration = "1";
                 interval = new TimeSpan(4, 0, 0);
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = "04", svalue = "04", value = 0 });
-
-
+                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy()
+                {
+                    times = "04",
+                    svalue = "04",
+                    value = 0
+                });
             }
-            if (duration == "6")
+            else if (duration == "6")
             {
-                duration = "6";
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "day";
-
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-1).ToString("dddd"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-2).ToString("dddd"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-3).ToString("dddd"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-4).ToString("dddd"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-
+                for (int i = 1; i <= 4; i++)
+                {
+                    var date = now.AddDays(-i);
+                    var aligned = new DateTime( (date.Ticks / interval.Ticks) * interval.Ticks, DateTimeKind.Utc);
+                    chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy()
+                    {
+                        times = date.ToString("dddd"),
+                        value = 0,
+                        svalue = aligned.ToString("MMdd")
+                    });
+                }
             }
-            else
-            if (duration == "28")
+            else if (duration == "28")
             {
-
                 interval = new TimeSpan(24 * 7, 0, 0);
                 laveltype = "date";
-
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-6).ToString("dd-MM-yyyy"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-6).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-12).ToString("dd-MM-yyyy"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-12).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-18).ToString("dd-MM-yyyy"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-18).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddDays(-24).ToString("dd-MM-yyyy"), value = 0, svalue = (new DateTime((DateTime.Now.AddDays(-24).Ticks / interval.Ticks) * interval.Ticks)).ToString("MMdd") });
+                int[] days = { 6, 12, 18, 24 };
+                foreach (var d in days)
+                {
+                    var date = now.AddDays(-d);
+                    var aligned = new DateTime( (date.Ticks / interval.Ticks) * interval.Ticks, DateTimeKind.Utc);
+                    chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy()
+                    {
+                        times = date.ToString("dd-MM-yyyy"),
+                        value = 0,
+                        svalue = aligned.ToString("MMdd")
+                    });
+                }
             }
-            else
-            if (duration == "90")
+            else if (duration == "90")
             {
                 interval = new TimeSpan(24, 0, 0);
                 laveltype = "month";
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddMonths(-1).ToString("MMMM"), value = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-1).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddMonths(-2).ToString("MMMM"), value = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-2).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddMonths(-3).ToString("MMMM"), value = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-3).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-                chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy() { times = DateTime.Now.AddMonths(-4).ToString("MMMM"), value = 0, svalue = (new DateTime((DateTime.Now.AddMonths(-4).Ticks / interval.Ticks) * interval.Ticks)).ToString("MM") });
-
-
+                for (int i = 1; i <= 4; i++)
+                {
+                    var date = now.AddMonths(-i);
+                    var aligned = new DateTime( (date.Ticks / interval.Ticks) * interval.Ticks, DateTimeKind.Utc);
+                    chargingSessionByLocationBOs.Add(new MTCo2SavedEnergy()
+                    {
+                        times = date.ToString("MMMM"),
+                        value = 0,
+                        svalue = aligned.ToString("MM")
+                    });
+                }
             }
             return chargingSessionByLocationBOs;
-
         }
     }
 }

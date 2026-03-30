@@ -46,6 +46,7 @@ namespace ReportService.API.Controllers
             }
             catch (Exception ex)
             {
+                Log.Error($"Error occurred: {ex.Message}", ex);
                 subsciptionReponse.StatusCode = (int)HttpStatusCode.BadRequest;
                 subsciptionReponse.StatusMessage = RespnoseMessage.Record_not_found;
                 subsciptionReponse.data = null;
@@ -66,6 +67,7 @@ namespace ReportService.API.Controllers
             }
             catch (Exception ex)
             {
+                Log.Error($"Error occurred: {ex.Message}", ex);
                 transationResponse.StatusCode = (int)HttpStatusCode.BadRequest;
                 transationResponse.StatusMessage = RespnoseMessage.Record_not_found;
                 transationResponse.data = null;
@@ -86,6 +88,7 @@ namespace ReportService.API.Controllers
             }
             catch (Exception ex)
             {
+                Log.Error($"Error occurred: {ex.Message}", ex);
                 transationResponse.StatusCode = (int)HttpStatusCode.BadRequest;
                 transationResponse.StatusMessage = RespnoseMessage.Record_not_found;
                 transationResponse.data = null;

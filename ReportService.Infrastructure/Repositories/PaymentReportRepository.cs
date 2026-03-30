@@ -1,15 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Nest;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
 using ReportService.Infrastructure.Repositories.Repository;
 using Serilog;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace ReportService.Infrastructure.Repositories
 {
@@ -28,10 +21,10 @@ namespace ReportService.Infrastructure.Repositories
                 {
                     // Get earliest charger created date
                     var earliestDate = await _dbContext.Charger
-                        .MinAsync(c => (DateTime?)c.CreatedOn) ?? DateTime.Today;
+                        .MinAsync(c => c.CreatedOn) ?? DateTime.Today;
 
-                    var startMonth = new DateTime(earliestDate.Year, earliestDate.Month, 1);
-                    var endMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                    var startMonth = new DateTime(earliestDate.Year, earliestDate.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                    var endMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
                     monthList = Enumerable.Range(0, ((endMonth.Year - startMonth.Year) * 12) + (endMonth.Month - startMonth.Month) + 1)
                         .Select(offset => startMonth.AddMonths(offset))
@@ -40,15 +33,13 @@ namespace ReportService.Infrastructure.Repositories
                 else
                 {
                     monthList = Enumerable.Range(0, (int)lastDurationMonth)
-                        .Select(offset => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-offset))
+                        .Select(offset => new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-offset))
                         .OrderBy(m => m)
                         .ToList();
                 }
 
                 // 2. Get charger types
-                var chargerTypes = _dbContext.ChargerType
-                    .Select(ct => new { ct.Id, ct.ChargerTypeName })
-                    .ToList();
+                var chargerTypes = await _dbContext.ChargerType.Select(ct => new { ct.Id, ct.ChargerTypeName }).ToListAsync();
 
                 // 3. Create month × charger type matrix
                 var monthTypePairs = (from m in monthList
@@ -92,31 +83,30 @@ namespace ReportService.Infrastructure.Repositories
 
                 // 6. Get billing configuration (Price) — only active ones
                 var billingData = await _dbContext.ClientBillingConfiguration
-    .Where(b => b.IsActive)
-    .Select(b => new
-    {
-        b.ChargerTypeId,
-        b.Price,
-        b.StartMonth,
-        b.StartYear,
-        b.EndMonth,
-        b.EndYear
-    })
-    .ToListAsync();
+                                   .Where(b => b.IsActive)
+                                   .Select(b => new
+                                   {
+                                       b.ChargerTypeId,
+                                       b.Price,
+                                       b.StartMonth,
+                                       b.StartYear,
+                                       b.EndMonth,
+                                       b.EndYear
+                                   })
+                                   .ToListAsync();
 
                 // Group billing configs by charger type
-                var billingLookup = billingData
-                    .GroupBy(b => b.ChargerTypeId)
-                    .ToDictionary(g => g.Key, g => g.ToList());
+
+                var billingLookup = billingData.GroupBy(b => b.ChargerTypeId ?? 0).ToDictionary(g => g.Key, g => g.ToList());
 
                 // 7. Combine availability with billing prices
                 var finalResult = (from a in availability
-                                   let reportDate = new DateTime(a.Month.Year, a.Month.Month, 1)
+                                   let reportDate = new DateTime(a.Month.Year, a.Month.Month, 1, 0, 0, 0, DateTimeKind.Utc)
                                    let billing = billingLookup.ContainsKey(a.ChargerTypeId)
                                        ? billingLookup[a.ChargerTypeId]
                                            .FirstOrDefault(b =>
-                                               reportDate >= new DateTime((int)b.StartYear, (int)b.StartMonth, 1) &&
-                                               reportDate <= new DateTime((int)b.EndYear, (int)b.EndMonth, 1))
+                                               reportDate >= new DateTime((int)b.StartYear, (int)b.StartMonth, 1, 0, 0, 0, DateTimeKind.Utc) &&
+                                               reportDate <= new DateTime((int)b.EndYear, (int)b.EndMonth, 1, 0, 0, 0, DateTimeKind.Utc))
                                        : null
                                    let monthlyPrice = (billing?.Price ?? 0.0) / 12.0
                                    select new PaymentReportByMonth

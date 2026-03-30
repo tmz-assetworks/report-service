@@ -21,10 +21,10 @@ namespace ReportService.Core.Entities
         public long CustomerId { get; set; }
 
         [DataMember(Name = "PlanName", EmitDefaultValue = false)]
-        public string PlanName { get; set; }
+        public string? PlanName { get; set; }
 
         [DataMember(Name = "description", EmitDefaultValue = false)]
-        public string Description { get; set; }
+        public string? Description { get; set; }
 
         [DataMember(Name = "Price", EmitDefaultValue = false)]
         public double Price { get; set; }
@@ -36,7 +36,7 @@ namespace ReportService.Core.Entities
 
         [DataMember(Name = "CreatedBy", EmitDefaultValue = false)]
 
-        public string CreatedBy { get; set; }
+        public string? CreatedBy { get; set; }
 
         [DataMember(Name = "CreatedOn", EmitDefaultValue = false)]
 
@@ -44,7 +44,7 @@ namespace ReportService.Core.Entities
 
         [DataMember(Name = "ModifiedBy", EmitDefaultValue = false)]
 
-        public string ModifiedBy { get; set; }
+        public string? ModifiedBy { get; set; }
 
         [DataMember(Name = "ModifiedOn", EmitDefaultValue = false)]
         public DateTime ModifiedOn { get; set; }
