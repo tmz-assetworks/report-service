@@ -71,7 +71,7 @@ namespace ReportService.Infrastructure.Repositories
                         times = y.Key.times.Length >= 2 ? y.Key.times : "0" + y.Key.times,
                         value = Math.Round(((y.Sum(t => t.value)) / gasolineInKiloWatt * lbsofCO2emitted)/1000, 2)
                     }
-                    ).OrderBy(t => (t.svalue)).Where(e => e.value > 0).ToList();
+                    ).Where(e => e.value > 0).OrderBy(t => t.svalue).ToList();
             }
             return finalResult;
         }

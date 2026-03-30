@@ -94,7 +94,7 @@ namespace ReportService.Infrastructure.Repositories
             }
             catch (Exception ex)
             {
-                Log.Information("error occurred :" + ex.Message);
+                Log.Error(ex, "error occurred");
                 obj.StatusMessage = "Failed!";
                 obj.StatusCode = 404;
                 obj.data = null;
