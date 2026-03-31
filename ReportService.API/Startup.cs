@@ -116,6 +116,19 @@ namespace ReportService.API
             services.AddTransient<IAvialableChargerRepository, AvialableChargerRepository>();
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(typeof(GetPaymentReportHandler).GetTypeInfo().Assembly));
             services.AddTransient<IPaymentReportRepository, PaymentReportRepository>();
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetChartQueryHandler).Assembly));
+            services.AddTransient<IChartRepository, ChartDataRepository>();
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInvalidSessionQueryHandler).Assembly));
+            services.AddTransient<IInvalidSessionRepository, InvalidSessionRepository>();
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetInvalidCommandListQueryHandler).Assembly));
+            services.AddTransient<IInvalidCommandListRepository, InvalidCommandListRepository>();
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetCommandAlertQueryHandler).Assembly));
+            services.AddTransient<ICommandAlertsRepository, CommandAlertsRepository>();
+
             services.AddHealthChecks()
                 .AddCheck<ReportHealthCheck>("example_health_check");
 
