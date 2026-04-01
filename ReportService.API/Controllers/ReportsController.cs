@@ -95,6 +95,7 @@ namespace ReportService.API.Controllers
             _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
             var result = await _mediator.Send(new GetChartQuery(request.Duration));
             return Ok(result);
+            
         }
 
         [HttpPost("GetInvalidSessions")]
@@ -109,7 +110,7 @@ namespace ReportService.API.Controllers
         [HttpPost("GetInvalidOCPPCommands")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<InvalidBootNotificationDetailResponse>> GetInvalidOCPPCommands([FromBody] InvalidCommandRequest request)
-        {
+            {
             _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
             var result = await _mediator.Send(new GetInvalidCommandDetailsListQuery(request.RequestType, request.Duration, request.LocationIds, request.StartDate, request.EndDate));
             return Ok(result);
