@@ -39,6 +39,8 @@
         public string? ResponsePayload { get; set; }
         public DateTime? CreatedOn { get; set; }
         public string? ErrorCode { get; set; }
+        public string CreatedOnText =>
+        CreatedOn?.ToString("MM-dd-yyyy HH:mm") ?? "-";
     }
 
     public class InvalidBootNotificationDetailResponse
