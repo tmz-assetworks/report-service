@@ -99,6 +99,7 @@ namespace ReportService.Core.Response
         public DateTime? EndTime { get; set; }
         public string Duration { get; set; }
         public double? UnitCost { get; set; }
+        public decimal? DepCost { get; set; }
 		public string? AssetId { get; set; }
 		public string? Department { get; set; }
         public string? ChargerAssetId { get; set; }
