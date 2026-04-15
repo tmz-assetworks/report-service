@@ -1,3 +1,4 @@
+using AssetsService.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using ReportService.Core.Entities;
 using ReportService.Core.Models;
@@ -52,6 +53,7 @@ namespace ReportService.Infrastructure.DBContext
         public virtual DbSet<ChargerType> ChargerType { get; set; }
         public virtual DbSet<VehicleRFID> VehicleRFID { get; set; }
 		public virtual DbSet<Vehicle> Vehicle { get; set; }
+		public virtual DbSet<Department> Department { get; set; }
         public DbSet<ClientBillingConfiguration> ClientBillingConfiguration { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
