@@ -21,5 +21,6 @@ namespace ReportService.Core.Models
         public DateTime? CreatedAt { get; set; }
         public DateTime? ModifiedAt { get; set; }
 		public string? RfId { get; set; }
-	}
+        public decimal? PeakKw { get; set; }
+    }
 }

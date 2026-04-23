@@ -104,5 +104,6 @@ namespace ReportService.Core.Response
 		public string? Department { get; set; }
         public string? ChargerAssetId { get; set; }
         public string? ChargeBoxID { get; set; }
-	}
+        public decimal? PeakKw { get; set; }
+    }
 }
