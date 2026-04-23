@@ -418,7 +418,8 @@ namespace ReportService.Infrastructure.Repositories
                         AssetId = x.v.AssetId?.ToString(),
                         Department = x.v.Department?.ToString(),
                         ChargerAssetId = x.ch.AssetId,
-                        ChargeBoxID = x.ch.ChargeBoxId
+                        ChargeBoxID = x.ch.ChargeBoxId,
+                        PeakKw=x.cs.PeakKw
                     };
 
                     result.Add(item);
