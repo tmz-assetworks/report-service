@@ -2,7 +2,7 @@
 {
     public class ChartDuration
     {
-        public string Duration { get; set; } = string.Empty;
+        public string? Duration { get; set; }
     }
 
     public class ChartResponse
@@ -13,6 +13,8 @@
     }
     public class ChartResult
     {
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
         public List<ChartResponse> Data { get; set; } = new();
     }
     public class InvalidSessionResponse
@@ -48,6 +50,19 @@
         public int? StatusCode { get; set; }
         public string? StatusMessage { get; set; }
         public List<InvalidBootNotificationDetailDto>? Data { get; set; }
+    }
+
+    public class AllLocationNameResponse
+    {
+        public int StatusCode { get; set; }
+        public string? StatusMessage { get; set; }
+        public List<LocationData>? data { get; set; }
+    }
+
+    public class LocationData
+    {
+        public long Id { get; set; }
+        public string? LocationName { get; set; }
     }
 
     public class InvalidCommandRequest

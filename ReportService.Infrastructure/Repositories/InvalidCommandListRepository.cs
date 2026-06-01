@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using ReportService.Core.Entities;
 using ReportService.Core.Models;
 using ReportService.Core.Repository.Base;
 using ReportService.Core.Response;
@@ -10,6 +11,8 @@ namespace ReportService.Infrastructure.Repositories
 {
     public sealed class InvalidCommandListRepository : OcppRepository<OcppEventLog>, IInvalidCommandListRepository
     {
+        private readonly ILocationRepository _locationRepository;
+        private readonly TokenBase _tokenBase;
         private sealed class LogChargerQueryModel
         {
             public OcppEventLog Log { get; init; } = default!;
@@ -17,17 +20,23 @@ namespace ReportService.Infrastructure.Repositories
         }
 
         public InvalidCommandListRepository(
-            Infrastructure.DBContext.dbContext dbContext,
+            Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository,
             TokenBase token)
             : base(dbContext, token)
         {
+            _tokenBase = token;
+            _locationRepository = locationRepository;
         }
-        public async Task<InvalidBootNotificationDetailResponse> GetInvalidCommandList(string ? RequestType, string? Duration, List<long> locationIds, DateTime? StartDate, DateTime? EndDate)
+        public async Task<InvalidBootNotificationDetailResponse> GetInvalidCommandList(string? RequestType, string? Duration, List<long> locationIds, DateTime? StartDate, DateTime? EndDate)
         {
-            (DateTime fromDate, DateTime toDate) =
-                ResolveDateRange(Duration, StartDate, EndDate);
-
-            var query = BuildBaseQuery(fromDate, toDate);
+            if (locationIds.Count == 0)
+            {
+                locationIds = await _locationRepository.GetAllLocationIdByObjectId();
+            }
+           
+            (DateTime fromDate, DateTime toDate) = ResolveDateRange(Duration, StartDate, EndDate);
+            
+            var query = BuildBaseQuery(fromDate, toDate, locationIds);
 
             query = RequestType switch
             {
@@ -45,6 +54,7 @@ namespace ReportService.Infrastructure.Repositories
                     RequestId = x.Log.RequestId,
                     RequestPayload = x.Log.RequestPayload,
                     ResponsePayload = x.Log.ResponsePayload,
+                    ErrorCode = x.Log.ErrorCode,
                     CreatedOn = x.Log.CreatedAt
                 })
                 .ToListAsync();
@@ -91,15 +101,20 @@ namespace ReportService.Infrastructure.Repositories
 
         private IQueryable<LogChargerQueryModel> BuildBaseQuery(
          DateTime startDate,
-         DateTime endDate)
+         DateTime endDate,
+         List<long> locationIds)
         {
             return from log in _dbContext.OcppEventLogs.AsNoTracking()
+
                    join charger in _dbContext.Charger.AsNoTracking()
                        on log.DeviceId equals charger.ChargeBoxId
+
                    where log.ResponsePayload != null
                          && log.CreatedAt.HasValue
                          && log.CreatedAt >= startDate
                          && log.CreatedAt <= endDate
+                         && locationIds.Contains(charger.LocationId)
+
                    select new LogChargerQueryModel
                    {
                        Log = log,
@@ -107,27 +122,33 @@ namespace ReportService.Infrastructure.Repositories
                    };
         }
 
-        private static IQueryable<LogChargerQueryModel> ApplyInvalidBootFilter(
-           IQueryable<LogChargerQueryModel> query)
+        private static IQueryable<LogChargerQueryModel> ApplyInvalidBootFilter(IQueryable<LogChargerQueryModel> query)
         {
             return query.Where(x =>
-                x.Log.RequestType == APIConstant.BootNotification &&
-                x.Log.ResponsePayload != null &&
-                x.Log.ResponsePayload.StartsWith("[4"));
+                x.Log.RequestType == APIConstant.BootNotification && x.Log.ErrorCode != null);
         }
 
         private static IQueryable<LogChargerQueryModel> ApplyInvalidSessionFilter(
-         IQueryable<LogChargerQueryModel> query)
+       IQueryable<LogChargerQueryModel> query)
         {
             return query.Where(x =>
-                x.Log.RequestType == APIConstant.StartTransaction &&
-                x.Log.ResponsePayload != null &&
-                (
-                    x.Log.ResponsePayload.Contains("\"status\":\"Rejected\"") ||
-                    x.Log.ResponsePayload.Contains("\"status\":\"Invalid\"") ||
-                    x.Log.ResponsePayload.Contains("\"transactionId\":0") ||
-                    !x.Log.ResponsePayload.Contains("\"transactionId\"")
-                ));
+                x.Log.RequestType == APIConstant.StartTransaction && x.Log.ErrorCode != null);
+        }
+        public async Task<List<LocationData>> GetAllLocationName()
+        {
+            List<long> locationIds = await _locationRepository.GetAllLocationIdByObjectId();
+
+            return await _dbContext.Locations
+                .AsNoTracking()
+                .Where(x => locationIds.Contains(x.Id) &&
+                            !string.IsNullOrEmpty(x.LocationName))
+                .OrderBy(x => x.LocationName)
+                .Select(x => new LocationData
+                {
+                    Id = x.Id,
+                    LocationName = x.LocationName
+                })
+                .ToListAsync();
         }
     }
 }

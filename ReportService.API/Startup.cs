@@ -9,6 +9,7 @@ using Microsoft.OpenApi.Models;
 using ReportService.API.Service;
 using ReportService.Application.Handlers;
 using ReportService.Application.Handlers.Subscription;
+using ReportService.Application.Queries;
 using ReportService.Core.Repositories;
 using ReportService.Core.Repository;
 using ReportService.Core.Repository.Base;
@@ -128,6 +129,9 @@ namespace ReportService.API
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetCommandAlertQueryHandler).Assembly));
             services.AddTransient<ICommandAlertsRepository, CommandAlertsRepository>();
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetLocationsQuery).Assembly));
+            //services.AddTransient<ICommandAlertsRepository, CommandAlertsRepository>();
 
             services.AddHealthChecks()
                 .AddCheck<ReportHealthCheck>("example_health_check");

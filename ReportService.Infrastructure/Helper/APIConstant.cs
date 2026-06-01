@@ -45,7 +45,7 @@ namespace ReportService.Helper
         public const string Last24Hours = "Last24Hours";
         public const string OneWeek = "OneWeek";
         public const string CurrentMonth = "CurrentMonth";
-        public const string Last3Months = "Last3Months";
+        public const string Last3Months = "Last90Days";
         public const string BootNotification = "BootNotification";
         public const string InvalidBootNotificationMessage = " Invalid Boot Notification chart data fetched successfully";
         public const string StartTransaction = "StartTransaction";

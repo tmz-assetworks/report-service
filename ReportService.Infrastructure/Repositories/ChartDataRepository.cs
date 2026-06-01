@@ -10,15 +10,20 @@ namespace ReportService.Infrastructure.Repositories
 {
     public class ChartDataRepository : OcppRepository<OcppEventLog>, IChartRepository
     {
+        private readonly ILocationRepository _locationRepository;
         public ChartDataRepository(
-            Infrastructure.DBContext.dbContext dbContext,
+            Infrastructure.DBContext.dbContext dbContext, ILocationRepository locationRepository,
             TokenBase token)
             : base(dbContext, token)
         {
+            _locationRepository = locationRepository;
         }
 
         public async Task<ChartResult> GetChartData(string duration)
         {
+
+            List<long> locationList = await _locationRepository.GetAllLocationIdByObjectId();
+
             duration = string.IsNullOrWhiteSpace(duration)
                 ? "Last24Hours"
                 : duration.Trim();
@@ -26,25 +31,20 @@ namespace ReportService.Infrastructure.Repositories
             var endDate = DateTime.UtcNow;
             var startDate = GetStartDate(duration, endDate);
 
+            var query =
+             from log in _dbContext.OcppEventLogs.AsNoTracking()
+             join charger in _dbContext.Charger.AsNoTracking()
+             on log.DeviceId equals charger.ChargeBoxId
+            where
+             locationList.Contains(charger.LocationId) &&
 
-            var query = _dbContext.OcppEventLogs
-                .AsNoTracking()
-                .Where(x =>
-                    x.RequestType == APIConstant.BootNotification &&
-                    x.ResponsePayload != null &&
-                    x.CreatedAt.HasValue &&
-                    x.CreatedAt >= startDate &&
-                    x.CreatedAt <= endDate &&
-                    (
-                        x.ResponsePayload.Contains("INACTIVE_CHARGER") ||
-                        x.ResponsePayload.Contains("FormationViolation") ||
-                        x.ResponsePayload.Contains("InternalError") ||
-                        x.ResponsePayload.Contains("NotSupported") ||
-                        x.ResponsePayload.Contains("OccurrenceConstraintViolation") ||
-                        x.ResponsePayload.Contains("SecurityError")||
-                        x.ResponsePayload.Contains("Rejected")||
-                        x.ResponsePayload.Contains("Invalid")
-                    ));
+             log.RequestType == APIConstant.BootNotification &&
+             log.ResponsePayload != null &&
+             log.CreatedAt.HasValue &&
+             log.CreatedAt.Value >= startDate &&
+             log.CreatedAt.Value <= endDate &&
+             log.ErrorCode!=""
+         select log;
 
             var chartData = duration switch
             {
@@ -55,6 +55,8 @@ namespace ReportService.Infrastructure.Repositories
 
             return new ChartResult
             {
+                StartDate = startDate,
+                EndDate = endDate,
                 Data = chartData
             };
         }

@@ -125,6 +125,23 @@ namespace ReportService.API.Controllers
             return Ok(result);
         }
 
+        [HttpGet("GetLocations")]
+        [ProducesResponseType(typeof(AllLocationNameResponse), StatusCodes.Status200OK)]
+        public async Task<ActionResult<AllLocationNameResponse>> GetLocations(CancellationToken cancellationToken)
+        {
+            _tokenBase.acces_token = await HttpContext.GetTokenAsync("access_token");
+            AllLocationNameResponse allLocationNameResponse = new AllLocationNameResponse();
+            List<LocationData> location = await _mediator.Send(
+                new GetLocationsQuery(),
+                cancellationToken);
+
+            allLocationNameResponse.StatusMessage = RespnoseMessage.Record_found;
+            allLocationNameResponse.StatusCode = (int)HttpStatusCode.OK;
+            allLocationNameResponse.data = location;
+
+            return allLocationNameResponse;
+        }
+
         #region Energy Reports
 
         /// <summary>

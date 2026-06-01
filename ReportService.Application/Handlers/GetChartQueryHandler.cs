@@ -19,6 +19,8 @@ namespace ReportService.Application.Handlers
 
             return new ChartResult
             {
+                StartDate = data.StartDate,
+                EndDate = data.EndDate,
                 Data = data.Data
             };
         }

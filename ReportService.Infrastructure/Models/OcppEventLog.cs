@@ -15,5 +15,6 @@ namespace ReportService.Core.Models
         public string? RequestType { get; set; }
         public string? ResponsePayload { get; set; }
         public bool? IsRead { get; set; }
+        public string? ErrorCode { get; set; }
     }
 }
