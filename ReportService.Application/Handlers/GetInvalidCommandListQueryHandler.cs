@@ -17,7 +17,6 @@ namespace ReportService.Application.Handlers
         {
             var locationIds = request.LocationIds?.Select(x => (long)x).ToList() ?? new List<long>();
             var data = await _repo.GetInvalidCommandList(request.RequestType, request.Duration, locationIds, request.StartDate, request.EndDate);
-
             return new InvalidBootNotificationDetailResponse
             {
                 StatusCode = 200,

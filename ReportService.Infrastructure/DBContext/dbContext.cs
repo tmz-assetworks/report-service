@@ -123,6 +123,7 @@ namespace ReportService.Infrastructure.DBContext
                 entity.Property(e => e.RequestPayload).HasMaxLength(2600).HasColumnName("RequestPayload");
                 entity.Property(e => e.RequestType).HasMaxLength(255).HasColumnName("RequestType");
                 entity.Property(e => e.ResponsePayload).HasMaxLength(2600).HasColumnName("ResponsePayload");
+                entity.Property(e => e.ErrorCode).HasColumnType("nvarchar(50)").HasColumnName("ErrorCode");
 
 
             });
